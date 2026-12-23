@@ -1,0 +1,17 @@
+# Mijn voeding
+
+Voedingsdagboek voor op de telefoon, met micronutriënten, barcodescanner, scores en tips. Werkt als installeerbare web-app via Chrome.
+
+- `index.html`, `app.js`, `app.css`, `stoffen.js`: de app. Je dagboek staat in IndexedDB op het toestel, nooit in deze repository.
+- `basis.json`: basisproducten met micronutriënten.
+- `koppeling.gs`: script voor Google Apps Script dat een back-up en een dagoverzicht in je eigen Google Drive zet.
+- `sw.js`: bewaart de app offline. Draai `node bouw.cjs` na elke wijziging, anders krijgt niemand de nieuwe versie.
+
+## Bronnen
+
+- Basisproducten: USDA National Nutrient Database for Standard Reference, Release 28 (publiek domein). Nederlandse namen zijn toegevoegd; koolhydraten zijn omgerekend naar de Europese telling zonder vezels.
+- Barcodes en merkproducten: [Open Food Facts](https://world.openfoodfacts.org), Open Database License.
+- Aanbevolen hoeveelheden: Voedingscentrum, mei 2025 (Gezondheidsraad en EFSA).
+- NEVO (RIVM) zit niet in de app, maar kun je er zelf in laden.
+- Barcodelezer als de browser er geen heeft: [barcode-detector](https://github.com/Sec-ant/barcode-detector) en [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT).
+- Lettertype: Barlow (SIL Open Font License).

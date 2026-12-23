@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Mijn voeding</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'wasm-unsafe-eval';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' https://world.openfoodfacts.org https://search.openfoodfacts.org https://api.anthropic.com https://script.google.com https://script.googleusercontent.com">
+<meta name="theme-color" content="#0f7a5a">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="view"><p style="padding-top:24px">Laden…</p></main>
+<div id="toast" role="status"></div>
+<nav id="nav" aria-label="Hoofdmenu"><div></div></nav>
+<dialog id="dlg"><div id="sheet"></div></dialog>
+<script src="stoffen.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
