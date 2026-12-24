@@ -338,8 +338,27 @@ function roll(again){
 const V={v:'home',date:today(),period:7,q:'',meal:'',tab:'meals'};
 const ICO={bin:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',scan:'<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M12 9v6M16 9v6"/>',cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',plus:'<path d="M12 5v14M5 12h14"/>',flash:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'};
 const svg=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
-const bar=(r,over)=>`<span class="bar"><i class="${over?'over':''}" style="width:${Math.min(100,Math.max(0,r*100||0)).toFixed(1)}%"></i></span>`;
-const macros=v=>`<div class="mac">${['prot','carb','fat'].map(k=>`<div><span>${SK[k].n}</span><b>${f(v[k],0)}</b> <span style="display:inline">/ ${f(goal(k),0)} g</span>${bar(v[k]/goal(k))}</div>`).join('')}</div>`;
+/* Kleur van een balk: ok (goed), mid (kan beter), bad (let op) of leeg (grijs: nog bezig, onvolledig of te weinig bekend).
+   Zolang een dag loopt, is te weinig nog geen probleem en te veel wel. */
+const toneScore=n=>n==null?'':n>=70?'ok':n>=50?'mid':'bad';
+const tonePlan=(k,v,open)=>{const r=v/goal(k);if(r<1&&open)return r>=.9?'ok':'';if(k==='prot')return r>=.9?'ok':r>=.7?'mid':'bad';const[a,b]=k==='kcal'?[.1,.25]:[.2,.5],d=Math.abs(r-1);return d<=a?'ok':d<=b?'mid':'bad'};
+/* Eén dag boven de veilige bovengrens is geen ramp, een gemiddelde erboven wel. */
+const overUl=(k,t)=>{const s=SK[k];return s.ul&&!s.nw&&t.v[k]>s.ul};
+function toneNut(k,t,open){
+  const s=SK[k],v=t.v[k],m=limit(k),unk=t.cov[k]<MINCOV;
+  if(['kcal','prot','carb','fat'].includes(k))return tonePlan(k,v,open);
+  if(m){const r=v/m;return r>1.25?'bad':r>1.05?'mid':open||unk?'':'ok'}
+  if(overUl(k,t))return t.days?.length>2?'bad':'mid';
+  const r=v/goal(k);return r>=.85?'ok':open||unk?'':r>=.5?'mid':'bad';
+}
+/* Een score telt onbekende stoffen niet mee. Laat dat zien, anders lijkt 100 volledig. */
+const scoreGap=s=>{const n=s.p.filter(p=>p.s==null).length;return n?` <span class="soft sm">${n} ${n===1?'stof':'stoffen'} onbekend</span>`:''};
+/* Is meer dan een derde onbekend, dan blijft de balk grijs, ook bij een hoge score. */
+const toneGoal=(s,open)=>s.v==null||s.p.filter(p=>p.s==null).length>s.p.length/3||open&&s.v<70?'':toneScore(s.v);
+const openDays=t=>t.days.some(d=>d>=today()||!logged(d));
+const KLEUR='<p class="soft sm key"><span><i class="ok"></i>goed</span><span><i class="mid"></i>kan beter</span><span><i class="bad"></i>let op</span><span><i></i>nog bezig of onbekend</span></p>';
+const bar=(r,tone='')=>`<span class="bar"><i class="${tone}" style="width:${Math.min(100,Math.max(0,r*100||0)).toFixed(1)}%"></i></span>`;
+const macros=(v,open)=>`<div class="mac">${['prot','carb','fat'].map(k=>`<div><span>${SK[k].n}</span><b>${f(v[k],0)}</b> <span style="display:inline">/ ${f(goal(k),0)} g</span>${bar(v[k]/goal(k),tonePlan(k,v[k],open))}</div>`).join('')}</div>`;
 const left=v=>{const r=Math.round(goal('kcal')-v);return r>=0?`nog ${f(r,0)} kcal`:`${f(-r,0)} kcal boven je doel`};
 const back=(t,extra='')=>`<div class="top"><button class="bare" data-a="back" aria-label="Terug">←</button><h1>${t}</h1>${extra}</div>`;
 const amtText=i=>i.u?`${f(i.q,2)} × ${esc(i.u.replace(/^1 /,''))}${food(i.f)?.ng?'':` (${f(i.g,0)} g)`}`:`${f(i.g)} g`;
@@ -353,7 +372,7 @@ const VIEW={
 cmp:()=>cmpView(),
 home(){
   const t=total(day(today()).items),c=C();
-  let h=`<div class="hero"><div class="top"><h1 style="font-size:26px">Vandaag</h1><button class="bare" data-a="go" data-id="settings">Instellingen</button></div><div class="big">${f(t.v.kcal,0)}<span style="font-size:24px"> / ${f(goal('kcal'),0)} kcal</span></div><p>${left(t.v.kcal)}</p>${macros(t.v)}<div class="go"><button data-a="add">Eten toevoegen</button><button data-a="scan">Scan barcode</button></div></div>`;
+  let h=`<div class="hero"><div class="top"><h1 style="font-size:26px">Vandaag</h1><button class="bare" data-a="go" data-id="settings">Instellingen</button></div><div class="big">${f(t.v.kcal,0)}<span style="font-size:24px"> / ${f(goal('kcal'),0)} kcal</span></div><p>${left(t.v.kcal)}</p>${macros(t.v,true)}<div class="go"><button data-a="add">Eten toevoegen</button><button data-a="scan">Scan barcode</button></div></div>`;
   h+=planCard()+reportCard()+cmpCard(cmpDays().find(d=>d<today())||cmpDays()[0]);
   if(!c.setup)h+=`<div class="note" style="margin-top:16px">Vul eerst je geboortedatum${weight()?'':', gewicht'} en geslacht in. Daarna rekent de app je calorieën en macro’s uit.<br><button data-a="go" data-id="settings">Invullen</button></div>`;
   else if(!LINK.get())h+=`<div class="note" style="margin-top:16px">Je dagboek staat nu alleen op dit toestel. Met Google Drive krijg je een back-up en komen je gewicht en vetpercentage vanzelf binnen.<br><button data-a="go" data-id="settings">Google Drive aanzetten</button></div>`;
@@ -364,8 +383,8 @@ home(){
   if(!sc)return h+'<p class="soft" style="margin-top:14px">Zodra je eten invult, zie je hier je scores, je tekorten en tips.</p>';
   const real=p.days.length>1||p.days[0]!==today();
   h+=`<div class="score"><div class="big">${sc.all??'–'}</div><p><b>${cap(word(sc.all))}</b><br><span class="soft sm">van de 100. ${V.period===1||!real?'Alleen vandaag, dus nog niet volledig.':`Gemiddeld over ${p.days.length} volledig ingevulde ${p.days.length===1?'dag':'dagen'}, zonder vandaag.`}</span></p></div>`;
-  const row=s=>`<button class="sc" data-a="score" data-id="${s.id}"><span>${s.n}</span><span class="num">${s.v??'?'}</span>${bar((s.v||0)/100)}</button>`;
-  h+=sc.list.filter(s=>s.main).map(row).join('')+`<button class="wide" style="margin-top:8px" data-a="nuts">Alle voedingsstoffen</button><h2>Per doel</h2>`+sc.list.filter(s=>!s.main).map(row).join('');
+  const row=s=>`<button class="sc" data-a="score" data-id="${s.id}"><span>${s.n}${scoreGap(s)}</span><span class="num">${s.v??'?'}</span>${bar((s.v||0)/100,toneGoal(s,openDays(p)))}</button>`;
+  h+=KLEUR+sc.list.filter(s=>s.main).map(row).join('')+`<button class="wide" style="margin-top:8px" data-a="nuts">Alle voedingsstoffen</button><h2>Per doel</h2>`+sc.list.filter(s=>!s.main).map(row).join('');
   const A=addTips(p),L=lessTips(p),U=ulTips(p),lo=low(p);
   h+=`<h2>Tips voor je voeding</h2>`;
   if(lo.length)h+=`<p style="margin-bottom:10px">Hier zit je het verst onder de aanbeveling: ${lo.slice(0,3).map(l=>`${low1(l.k)} (${f(l.r*100,0)}%)`).join(', ').replace(/, ([^,]*)$/,' en $1')}.</p>`;
@@ -380,7 +399,7 @@ home(){
 diary(){
   const d=V.date,o=day(d),t=total(o.items);
   let h=`<div class="dn"><button data-a="date" data-n="-1" aria-label="Vorige dag">‹</button><button data-a="pickDate">${cap(dname(d,{weekday:'short',day:'numeric',month:'short'}))}</button><button data-a="date" data-n="1" aria-label="Volgende dag">›</button></div>
-  <div class="sum"><div class="row"><span class="num g" style="text-align:left">${f(t.v.kcal,0)} / ${f(goal('kcal'),0)} kcal</span><span class="soft sm">${left(t.v.kcal)}</span></div>${bar(t.v.kcal/goal('kcal'))}${macros(t.v)}</div>${o.items.length&&d<=today()?`<button class="wide" style="margin-top:14px" data-a="report" data-id="${d}">Dagrapport</button>`:''}`;
+  <div class="sum"><div class="row"><span class="num g" style="text-align:left">${f(t.v.kcal,0)} / ${f(goal('kcal'),0)} kcal</span><span class="soft sm">${left(t.v.kcal)}</span></div>${bar(t.v.kcal/goal('kcal'),tonePlan('kcal',t.v.kcal,d>=today()||!logged(d)))}${macros(t.v,d>=today()||!logged(d))}</div>${o.items.length&&d<=today()?`<button class="wide" style="margin-top:14px" data-a="report" data-id="${d}">Dagrapport</button>`:''}`;
   const rest=Object.entries(S.meals).filter(([id,m])=>repOn(m,d)&&!(o.ap||[]).includes(id));
   if(rest.length&&d>today())h+=`<div class="note" style="margin-top:14px">Vaste maaltijden komen op de dag zelf vanzelf in je dagboek.<br><button data-a="rep">Nu al invullen</button></div>`;
   for(const m of mealIds(d)){
@@ -401,10 +420,10 @@ foods(){
 },
 nuts(){
   const t=nutT();
-  let h=back('Voedingsstoffen')+`<p class="soft">${V.ni?'<b>'+esc(V.ni.n)+'</b>, '+f(t.v.kcal,0)+' kcal. De percentages zijn van je dagdoel':V.nd?cap(dname(V.nd)):V.period===1?'Vandaag':`Gemiddeld per dag over ${t.days.length} ${t.days.length===1?'dag':'dagen'}`}. Tik op een stof om te zien waar hij uit komt.</p>`;
+  let h=back('Voedingsstoffen')+`<p class="soft">${V.ni?'<b>'+esc(V.ni.n)+'</b>, '+f(t.v.kcal,0)+' kcal. De percentages zijn van je dagdoel':V.nd?cap(dname(V.nd)):V.period===1?'Vandaag':`Gemiddeld per dag over ${t.days.length} ${t.days.length===1?'dag':'dagen'}`}. Tik op een stof om te zien waar hij uit komt.</p>`+KLEUR;
   for(const g in GROEP)h+=`<h2>${GROEP[g]}</h2>`+STOF.filter(s=>s.g===g&&!s.hide).map(s=>{const k=s.k,d=['kcal','carb','fat','prot'].includes(k)?goal(k):s.d?goal(k):null,m=limit(k),v=t.v[k],cv=t.cov[k];
-    const none=!t.kc||cv<.05;const over=m&&v>m;
-    return`<button class="nut" data-a="nut" data-id="${k}"><b>${s.n}</b><span>${none?'geen gegevens':`${sh(k,v)}${d?` · <b>${f(v/d*100,0)}%</b>`:m?` · ${over?'boven':'onder'} ${sh(k,m)}`:''}`}</span>${(d||m)&&!none?bar(v/(d||m),over):''}${!none&&cv<.9?`<small class="sm">Bekend voor ${f(cv*100,0)}% van je calorieën, dus waarschijnlijk hoger.</small>`:''}</button>`}).join('');
+    const none=!t.kc||cv<.05;const over=m&&v>m*1.05;
+    return`<button class="nut" data-a="nut" data-id="${k}"><b>${s.n}</b><span>${none?'geen gegevens':`${sh(k,v)}${d?` · <b>${f(v/d*100,0)}%</b>`:m?` · ${over?'boven':v>m*.97?'rond':'onder'} ${sh(k,m)}`:''}`}</span>${(d||m)&&!none?bar(v/(d||m),toneNut(k,t,!!V.ni||openDays(t))):''}${!none&&overUl(k,t)?`<small class="sm">Boven de veilige bovengrens van ${sh(k,s.ul)} per dag.</small>`:''}${!none&&cv<.9?`<small class="sm">Bekend voor ${f(cv*100,0)}% van je calorieën, dus waarschijnlijk hoger.</small>`:''}</button>`}).join('');
   return h;
 },
 food(){
@@ -636,7 +655,7 @@ date(e){V.date=plus(V.date,+e.n);render(true)},
 pickDate:()=>sheet(`<h3>Ga naar een dag</h3><input id="pd" type="date" data-c="goDate" value="${V.date}"><button class="wide" data-a="tabGo" data-id="diary">Vandaag</button>`),
 nuts:e=>go('nuts',{ni:null,nr:0,nd:e.d?V.date:null}),
 cmp:e=>go('cmp',{cd:e.id}),cmpDay(e){V.cd=e.id;render(true)},cmpTick:e=>cmpTick(e.id),cmpFind:e=>go('add',{tpl:null,grp:null,date:V.cd,meal:guessMeal(),q:e.id.split(',').slice(-2).join(' ').trim(),off:null}),
-score(e){const t=V.v==='report'?avg([V.rd]):period(V.period),s=scores(t).list.find(s=>s.id===e.id);sheet(`<h3>${s.n}: ${s.v??'?'} van 100</h3><p class="soft sm">Het gemiddelde van deze stoffen. Haal je de aanbeveling, dan is een stof 100. Een stof met een grens is 100 zolang je eronder blijft.</p>${s.p.map(p=>`<div class="sc"><span>${SK[p.k].n.replace(/^waarvan v/,'V')} <span class="soft sm">${p.s==null?'':sh(p.k,t.v[p.k])+' van '+(limit(p.k)?'max. ':'')+sh(p.k,limit(p.k)||goal(p.k))}</span></span><span class="num">${p.s==null?'?':Math.round(p.s*100)}</span>${bar(p.s||0)}</div>`).join('')}${s.p.some(p=>p.s==null)?'<p class="soft sm">Bij een vraagteken is de stof van te weinig producten bekend. Die telt niet mee.</p>':''}`)},
+score(e){const t=V.v==='report'?avg([V.rd]):period(V.period),s=scores(t).list.find(s=>s.id===e.id);sheet(`<h3>${s.n}: ${s.v??'?'} van 100</h3><p class="soft sm">Het gemiddelde van deze stoffen. Haal je de aanbeveling, dan is een stof 100. Een stof met een grens is 100 zolang je eronder blijft.</p>${s.p.map(p=>`<div class="sc"><span>${SK[p.k].n.replace(/^waarvan v/,'V')} <span class="soft sm">${p.s==null?'':sh(p.k,t.v[p.k])+' van '+(limit(p.k)?'max. ':'')+sh(p.k,limit(p.k)||goal(p.k))}</span></span><span class="num">${p.s==null?'?':Math.round(p.s*100)}</span>${bar(p.s||0,p.s==null||p.s<.7&&openDays(t)?'':toneScore(p.s*100))}</div>`).join('')}${s.p.some(p=>p.s==null)?'<p class="soft sm">Bij een vraagteken is de stof van te weinig producten bekend. Die telt niet mee.</p>':''}`)},
 nut(e){const t=nutT(),k=e.id,s=SK[k],d=s.d||MACRO.slice(0,3).includes(k)||k==='fat'?goal(k):null,n=t.days.length,top=contrib(k,t.items).slice(0,8);
   const rich=s.d?BASIS.filter(x=>x.t&&valOf(x,k)).map(x=>({x,a:valOf(x,k)*x.p[0][1]/100})).sort((a,b)=>b.a-a.a).slice(0,5):[];
   sheet(`<h3>${s.n}: ${sh(k,t.v[k])}</h3><p>${d?`Aanbevolen: ${sh(k,d)} per dag. `:''}${limit(k)?`Blijf onder ${sh(k,limit(k))} per dag. `:''}${s.ul?`Veilige bovengrens: ${sh(k,s.ul)}. `:''}${t.est[k]>.05?`Ongeveer ${f(t.est[k]*100,0)}% hiervan is geschat.`:''}</p>${top.length?`<h3 style="font-size:18px">Waar het uit komt</h3><ul class="list">${top.map(c=>`<li class="row" style="padding:8px 0"><span class="g">${esc(c.x.n)}</span><span>${sh(k,c.a/n)} · ${f(c.r*100,0)}%</span></li>`).join('')}</ul>`:''}${rich.length?`<h3 style="font-size:18px">Goede bronnen</h3><ul class="list">${rich.map(c=>`<li class="row" style="padding:8px 0"><span class="g">${esc(c.x.n)} <span class="soft sm">${esc(c.x.p[0][0])}, ${f(c.x.p[0][1],0)} g</span></span><span>${sh(k,c.a)}</span></li>`).join('')}</ul>`:''}<button class="wide" data-a="close">Sluiten</button>`)},

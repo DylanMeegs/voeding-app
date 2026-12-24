@@ -10,6 +10,7 @@ Voedingsdagboek voor op de telefoon, met micronutriënten, barcodescanner, score
 - `sync.js`: houdt gekoppelde toestellen gelijk via de back-up in Google Drive (samenvoegen per dag en per regel).
 - `gebaren.js`: slepen, swipen en het menu per regel in het dagboek.
 - `rapport.js`: dagrapport.
+- Balkjes: groen, oranje, rood en grijs, zie `toneNut` in `app.js`.
 - `micros.js`: producten waarvan vitamines en mineralen ontbreken, en ze aanvullen.
 - `koppeling.gs`: script voor Google Apps Script dat een back-up en een dagoverzicht in je eigen Google Drive zet.
 - `sw.js`: bewaart de app offline. Draai `node bouw.cjs` na elke wijziging, anders krijgt niemand de nieuwe versie.
