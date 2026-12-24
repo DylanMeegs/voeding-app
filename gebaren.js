@@ -70,7 +70,7 @@ function tplFinish(){
 }
 const ROW={
 rowDel:e=>rowDelete(e.k),rowMenu:e=>rowMenu(e.k),rowRep:e=>repSheet(e.k),rowCopy(e){const L=rowItems(e.k);copySheet(rowName(L)+' kopiëren',L)},
-rowNuts(e){const L=rowItems(e.k);go('nuts',{nd:V.date,ni:{n:rowName(L),items:copy(L)}})},
+rowNuts(e){const L=rowItems(e.k);go('nuts',{nd:V.date,nr:0,ni:{n:rowName(L),items:copy(L)}})},
 rowMove(e){const L=rowItems(e.k);sheet(`<h3>${esc(rowName(L))} verplaatsen</h3><div class="menu">${mealIds(V.date).filter(m=>m.id!=='cron').map(m=>`<button class="wide" data-a="rowTo" data-k="${esc(e.k)}" data-id="${esc(m.id)}" ${m.id===L[0].m?'disabled':''}>${esc(m.name)}</button>`).join('')}</div>`)},
 rowTo(e){closeSheet(true);moveRow(e.k,e.id)},
 rowAdjust:e=>adjust(e.k.slice(2)),
