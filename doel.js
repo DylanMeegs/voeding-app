@@ -89,7 +89,7 @@ let healthErr='',healthBusy=false;
 async function syncHealth(force){
   if(!LINK.get()||healthBusy||!force&&Date.now()-(+localStorage.getItem('voeding-health')||0)<108e5)return;
   healthBusy=true;
-  try{const j=await drive({action:'health',have:HEALTH?.stamp||0});healthErr='';localStorage.setItem('voeding-health',Date.now());if(j.health&&setHealth(j.health)){plan();if(!$('#dlg').open&&['home','plan','settings'].includes(V.v)&&!/INPUT|SELECT/.test(document.activeElement?.tagName))render()}}
+  try{const j=await drive({action:'health',have:HEALTH?.cron===undefined?0:HEALTH.stamp||0});healthErr='';if(j.health)localStorage.setItem('voeding-oud','cron'in j.health?'0':'1');localStorage.setItem('voeding-health',Date.now());if(j.health&&setHealth(j.health)){plan();if(!$('#dlg').open&&['home','plan','settings'].includes(V.v)&&!/INPUT|SELECT/.test(document.activeElement?.tagName))render()}}
   catch(e){healthErr=/onbekende actie/.test(e.message)?'Je script in Drive is nog de oude versie. Plak de nieuwe code en implementeer opnieuw.':e.message}
   healthBusy=false;
 }

@@ -370,6 +370,7 @@ home(){
   h+=planCard()+cmpCard(cmpDays().find(d=>d<today())||cmpDays()[0]);
   if(!c.setup)h+=`<div class="note" style="margin-top:16px">Vul eerst je geboortedatum${weight()?'':', gewicht'} en geslacht in. Daarna rekent de app je calorieën en macro’s uit.<br><button data-a="go" data-id="settings">Invullen</button></div>`;
   else if(!LINK.get())h+=`<div class="note" style="margin-top:16px">Je dagboek staat nu alleen op dit toestel. Met Google Drive krijg je een back-up en komen je gewicht en vetpercentage vanzelf binnen.<br><button data-a="go" data-id="settings">Google Drive aanzetten</button></div>`;
+  if(LINK.get()&&localStorage.getItem('voeding-oud')==='1')h+=`<div class="note" style="margin-top:16px">Je script in Drive is nog de oude versie. Met de nieuwe zie je hier ook wat er in Cronometer staat.<br><button data-a="newScript">Script bijwerken</button></div>`;
   const p=period(V.period),sc=scores(p);
   h+=`<h2>Hoe goed eet je?</h2><div class="chips" role="group" aria-label="Periode">${[[1,'Vandaag'],[7,'7 dagen'],[30,'30 dagen'],[90,'90 dagen']].map(([n,l])=>`<button data-a="period" data-n="${n}" aria-pressed="${V.period===n}">${l}</button>`).join('')}</div>`;
   if(!sc)return h+'<p class="soft" style="margin-top:14px">Zodra je eten invult, zie je hier je scores, je tekorten en tips.</p>';
@@ -699,6 +700,8 @@ async gkeySet(e,b){
   catch(x){b.disabled=false;say(x.message)}
 },
 gkeyDel(){GKEY.set('');render()},
+newScript:()=>sheet(`<h3>Script bijwerken</h3><p>Dit gaat het makkelijkst op je computer. Je link blijft hetzelfde.</p><ol class="steps"><li>Open <a href="https://script.google.com/home" target="_blank" rel="noopener">script.google.com</a> en kies het script van je voedingsapp.</li><li>Vervang alle code door de nieuwe en sla op. <button data-a="copyCode">Kopieer de code</button></li><li>Kies Implementeren, dan Implementaties beheren en tik op het potlood.</li><li>Kies bij Versie: Nieuwe versie. Tik op Implementeren.</li><li>Kom terug en tik op Controleren.</li></ol><p id="smsg" class="sm" role="status"></p><button class="pri wide" data-a="checkScript">Controleren</button>`),
+async checkScript(){$('#smsg').textContent='Controleren…';await syncHealth(true);if(localStorage.getItem('voeding-oud')==='1'||healthErr){if($('#smsg'))$('#smsg').textContent=healthErr||'Drive gebruikt nog de oude versie. Controleer of je bij Versie “Nieuwe versie” koos.';return}closeSheet(true);render();toast('Je script is bijgewerkt')},
 async copyCode(e,b){try{await navigator.clipboard.writeText(await(await fetch('koppeling.gs')).text());b.textContent='Gekopieerd'}catch{b.textContent='Kopiëren lukte niet'}},
 async link(e,b){
   const url=$('#lurl').value.trim(),say=t=>{const m=$('#lmsg');if(m)m.textContent=t};
@@ -763,6 +766,6 @@ async function load(){
   V.sh={};V.desc='';
   try{BASIS=await(await fetch('basis.json')).json();await load()}catch(e){$('#view').innerHTML='<p style="padding-top:24px">De app kan niet starten: '+esc(e.message||e)+'. Sluit hem en open hem opnieuw.</p>';return}
   if(history.state?.away)history.replaceState(null,'');
-  roll();render(true);navigator.storage?.persist?.().catch(()=>{});if(flag.d)send();syncHealth();
+  roll();render(true);navigator.storage?.persist?.().catch(()=>{});if(localStorage.getItem('voeding-csv')!=='2'){localStorage.setItem('voeding-csv','2');if(Object.keys(S.days).length)flag.d=true}if(flag.d)send();syncHealth();
 })();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
