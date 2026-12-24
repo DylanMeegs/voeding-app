@@ -25,11 +25,16 @@ const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const S={cfg:{},foods:{},days:{},meals:{}};let BASIS=[],NEVO=[];
 const DEF={kcal:2500,meals:[{id:'m1',name:'Ontbijt'},{id:'m2',name:'Lunch'},{id:'m3',name:'Avondeten'},{id:'m4',name:'Tussendoor'}],model:'claude-opus-5-6',spend:{}};
 const C=()=>S.cfg;
-let useIdx=null;
+let useIdx=null,puts=0;
 function put(path,v){
   puts++;setDoc(path,v);tell(path,v);
   tx('readwrite',o=>v===null?o.delete(path):o.put(copy(v),path)).catch(()=>toast('Opslaan lukte niet. Is het toestel vol?'));
   dirty();
+}
+/* Meer documenten in één keer: alles wordt bewaard, of niets. */
+function putAll(L){
+  if(!L.length)return Promise.resolve();puts++;for(const[k,v]of L){setDoc(k,v);tell(k,v)}dirty();
+  return tx('readwrite',o=>{for(const[k,v]of L)o.put(copy(v),k)}).catch(()=>toast('Opslaan lukte niet. Is het toestel vol?'));
 }
 const saveCfg=()=>put('state/cfg',S.cfg);
 const day=d=>S.days[d]||{items:[]};
@@ -140,7 +145,7 @@ function fill(x,src,label,all){
   for(const{k,g}of OPP){
     if(MACRO.includes(k)&&!(['fib','sat','sug','na'].includes(k)&&x.v[k]==null))continue;
     if((x.v[k]!=null&&!(all&&x.e[k]))||src[k]==null)continue;
-    let a=src[k];if(g==='vet'&&k!=='chol'&&src.fat>0&&x.v.fat!=null)a*=x.v.fat/src.fat;
+    let a=src[k];if(g==='vet'&&k!=='chol'&&src.fat>0&&x.v.fat!=null)a*=x.v.fat/src.fat;else if(x.ng&&src.kcal>0&&x.v.kcal>0)a*=x.v.kcal/src.kcal;
     if(k==='sat')a=Math.min(a,x.v.fat??a);if(k==='sug')a=Math.min(a,x.v.carb??a);
     x.v[k]=+a.toPrecision(3);x.e[k]=1;n++;
   }
@@ -507,11 +512,26 @@ function amount(x,entry,last){
   <div class="prev" id="ap"></div>
   ${entry?`<div class="two"><label>Maaltijd<select id="am">${mealIds(V.date).map(m=>`<option value="${m.id}" ${m.id===entry.m?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label>${isIntra(mealOf(V.date,entry.m))?'':`<label>Tijd<input id="at" type="time" value="${entry.t||''}"></label>`}</div><button class="pri wide" data-a="saveEntry">Opslaan</button><div class="tools"><button data-a="copyEntry">Kopiëren</button><button data-a="editA">Product bekijken</button><button class="warn" data-a="delEntry">Verwijderen</button></div>`:`${placeBox()}<button class="pri wide" data-a="addIt">Toevoegen${inPlace()?' aan je dagboek':V.tpl?'':' aan '+esc(V.grp?V.grp.rn:mName(V.date,V.meal).toLowerCase())}</button><button class="wide" data-a="editA">Product bekijken of wijzigen</button>`}`,'#aq');prev();
 }
-/* Gewicht of naam van een portie veranderd bij een product uit Cronometer: pas de regels die het al gebruiken aan. */
+/* Gewicht of naam van een portie veranderd bij een product uit Cronometer: pas de regels die het al gebruiken aan.
+   Wat in porties is gelogd, houdt zijn calorieën. Wat in grammen is gelogd, houdt zijn grammen. */
 function reweigh(x){
-  const s=x.sc||1,old=x.rn,nw=x.p[0]?.[0];delete x.sc;delete x.rn;if(s===1&&(!old||old===nw))return;
-  const fix=L=>{let n=0;for(const i of L)if(i.f===x.id){i.g=+(i.g*s).toFixed(2);if(old&&i.u===old)i.u=nw;n++}return n};
-  for(const[c,k]of[['days','days'],['meals','meals']])for(const id in S[c]){const o=copy(S[c][id]);if(fix(o.items))put(k+'/'+id,o)}
+  const s=x.sc||1,old=x.rn,nw=x.cp==null?x.p[0]?.[0]:x.cn??old,all=x.sa;for(const k of['sc','rn','sa','cp','cn'])delete x[k];if(s===1&&(!old||old===nw))return[];
+  return scaleItems(x.id,i=>{if(all||i.u===old)i.g=+(i.g*s).toFixed(2);if(old&&i.u===old)i.u=nw});
+}
+function scaleItems(id,fn){const L=[];for(const c of['days','meals'])for(const k in S[c])if(S[c][k].items.some(i=>i.f===id)){const o=copy(S[c][k]);for(const i of o.items)if(i.f===id)fn(i);if(!same(o,S[c][k]))L.push([c+'/'+k,o])}return L}
+/* Waarden per 100 gram omrekenen naar een ander portiegewicht. Schattingen op basis van een ander product gelden al per 100 gram. */
+const scaleV=(x,q)=>{for(const k in x.v)if(!x.e?.[k])x.v[k]=+(x.v[k]*q).toPrecision(5)};
+/* De portie uit Cronometer: naam en gewicht zoals de overgenomen dagen ze gebruiken. */
+function cronPor(id){const L=[];for(const d in S.days)if(S.days[d].src==='cron')for(const i of S.days[d].items)if(i.f===id&&i.m==='cron'&&i.u&&i.q>0)L.push([i.u,i.g/i.q]);if(!L.length)return null;L.sort((a,b)=>a[1]-b[1]);return L[L.length>>1]}
+/* Tot 24-12-2026 veranderde een tweede gewicht alleen de portie en niet de waarden. Zet dat één keer per toestel recht. */
+async function fixWeights(){
+  if(localStorage.getItem('voeding-gewicht'))return;const W=[];for(const x of Object.values(S.foods)){
+    if(x.id[0]!=='c'||x.ng||x.p?.length!==1)continue;const c=cronPor(x.id),[u,g]=x.p[0];if(!c||c[0]!==u||!(g>0)||Math.abs(c[1]/g-1)<.01)continue;
+    const y=copy(x);scaleV(y,c[1]/g);W.push(['foods/'+y.id,y]);
+    /* Een dag kan al in de lijst staan door een ander product. */
+    for(const[k,o]of scaleItems(y.id,i=>{if(i.u===u&&i.q>0)i.g=+(i.q*g).toFixed(2)})){const h=W.find(w=>w[0]===k);if(!h)W.push([k,o]);else h[1].items=h[1].items.map((i,n)=>i.f===y.id?o.items[n]:i)}
+  }
+  await putAll(W);localStorage.setItem('voeding-gewicht','1');
 }
 /* ---------- Gelogde maaltijd aanpassen ---------- */
 let G=null;
@@ -534,7 +554,7 @@ function addItems(items,d=V.date,m=V.meal){
 }
 const guessMeal=()=>{const L=C().meals.filter(m=>!m.off),h=new Date().getHours()+new Date().getMinutes()/60,t=[[/ontbijt/i,5,10.5],[/lunch/i,11.5,14.5],[/avond|diner/i,17,20.5]].find(([,a,b])=>h>=a&&h<b),x=t&&L.find(m=>t[0].test(m.name));return(x||L.find(m=>/tussen|snack/i.test(m.name))||L[0]).id};
 const blank=(o={})=>({id:'e'+uid(),n:'',b:'',bc:'',v:{},e:{},p:[],s:'zelf ingevuld',...o});
-const editFood=(x,o={})=>go('food',{swap:null,d:copy({p:[],e:{},...x}),per:0,open:false,msg:'',after:false,...o});
+const editFood=(x,o={})=>{const d=copy({p:[],e:{},...x}),c=d.id?.[0]==='c'&&!d.ng&&cronPor(d.id),n=c?d.p.findIndex(p=>p[0]===c[0]):-1;if(n>=0)d.cp=n;return go('food',{swap:null,d,per:0,open:false,msg:'',after:false,...o})};
 /* Kopiëren naar een andere dag of maaltijd. */
 function copySheet(title,items,keepMeal){
   V.cp={items,keepMeal};
@@ -580,7 +600,7 @@ function answer(job,o){
   if(job==='label'){
     const v=clean(o.waarden),read=new Set(o.gelezen||[]),e={};for(const k in v)if(!read.has(k))e[k]=1;
     const x={...V.d,v,e,es:[`het etiket en de ingrediënten (${who()})`],s:'etiket, gelezen door '+who(),n:o.naam||V.d.n,b:o.merk||V.d.b,ing:o.ingredienten||V.d.ing};
-    if(num(o.portie_gram))x.p=[[o.portie_naam||'1 portie',+o.portie_gram]];
+    if(num(o.portie_gram)){const p=[o.portie_naam||'1 portie',+o.portie_gram];x.p=x.cp==null?[p]:x.p.some(q=>q[0]===p[0])?x.p:[...x.p,p]}
     return go('food',{d:x,per:0,open:false,sh:{},msg:'Controleer de waarden met het etiket voordat je opslaat.'});
   }
   V.pl=o;plateSheet();
@@ -629,7 +649,7 @@ mealPick:e=>mealSheet(S.meals[e.id],e.id),porStep(e){const i=$('#rq');i.value=St
 mealAdd(){const L=mealScaled();if(!L)return toast('Vul een aantal porties in.');const u=addItems(L),n=R.m.name;if(V.v==='add')go('diary');else{closeSheet(true);render()}toast(n+' toegevoegd aan '+mName(V.date,V.meal).toLowerCase(),u)},
 toDay:e=>go('diary',{date:e.id}),moreFoods(){V.more=true;$('#res').innerHTML=results()},
 again(e){const L=day(e.d).items,i=L.find(i=>i.id===e.id);if(i.r&&!hit(norm(V.q).split(/\s+/).filter(Boolean),food(i.f)?.n||'',food(i.f)?.b||'')||i.r&&hit(norm(V.q).split(/\s+/).filter(Boolean),i.rn))return mealSheet({name:i.rn,items:L.filter(x=>x.r===i.r)});amount(food(i.f),null,{g:i.g,q:i.q,u:i.u})},
-porNew(){if(!V.d.p.length)V.d.p.push(['',0]);V.d.p.push(['',0]);render()},porDel(e){V.d.p.splice(+e.n,1);V.per=0;render()},
+porNew(){if(!V.d.p.length)V.d.p.push(['',0]);V.d.p.push(['',0]);render()},porDel(e){const x=V.d,n=+e.n;if(n===x.cp)return toast('Je Cronometer-dagen gebruiken deze portie. Je kunt de naam en het gewicht wel wijzigen.');if(n<x.cp)x.cp--;x.p.splice(n,1);V.per=0;render()},
 porAsk(){const r=readA();sheet(`<h3>Portie van ${esc(A.x.n)}</h3><form class="stack" data-s="por"><label>Naam<input id="prn" placeholder="Bijvoorbeeld: 1 schep"></label><label>Gram of ml<input id="prg" inputmode="decimal" value="${r?String(r.g).replace('.',','):''}"></label><button class="pri wide">Bewaren</button></form>`,'#prn')},
 adjDel(e){G.items.splice(+e.n,1);adjSheet()},
 adjMul(e){for(const i of G.items)setQ(i,+((i.u?i.q:i.g)*e.n).toFixed(3));adjSheet()},
@@ -659,7 +679,7 @@ quick:()=>sheet(`<h3>Snel invullen</h3><form class="stack" data-s="quick"><label
 newFood:()=>editFood(blank(),{after:V.v==='add'}),own:e=>editFood(halfFood(e.id),{after:V.v==='add'||V.v==='home'}),
 ownPhoto:e=>{const d=halfFood(e.id),after=V.v==='add'||V.v==='home';V.sh={};go('label',{swap:null,d,after,desc:'',sh:{}})},
 labelFor:()=>go('label',{sh:{}}),editFood:e=>editFood(S.foods[e.id]),
-saveFood(){const x=V.d;if(!x.n.trim())return toast('Geef het product een naam.');if(x.v.kcal==null)return toast('Vul de calorieën in.');x.n=x.n.trim();delete x._h;cleanPor(x);reweigh(x);if(!Object.keys(x.e||{}).length)delete x.es;put('foods/'+x.id,copy(x));if(V.swap)return swapFood(x);if(V.after){V.after=false;go('add',{q:'',off:null});amount(S.foods[x.id])}else{go(V.from==='diary'?'diary':'foods',{tab:'foods'});toast('Opgeslagen')}},
+saveFood(){const x=V.d;if(!x.n.trim())return toast('Geef het product een naam.');if(x.v.kcal==null)return toast('Vul de calorieën in.');x.n=x.n.trim();delete x._h;if(x.cp!=null)x.cn=x.p[x.cp]?.[0]?.trim()||'1 portie';cleanPor(x);const W=reweigh(x);if(!Object.keys(x.e||{}).length)delete x.es;putAll([['foods/'+x.id,copy(x)],...W]);if(V.swap)return swapFood(x);if(V.after){V.after=false;go('add',{q:'',off:null});amount(S.foods[x.id])}else{go(V.from==='diary'?'diary':'foods',{tab:'foods'});toast('Opgeslagen')}},
 hideFood(){const x=V.d;confirmBox(`${x.n} uit je lijst halen?`,'Uit de lijst halen',()=>{put('foods/'+x.id,{...S.foods[x.id],hide:1});go('foods',{tab:'foods'})},'Dagen waarop je het at, blijven kloppen.')},
 like(){const L=similar([V.d.n,V.d.b].join(' '),V.d.v,8);sheet(`<h3>Vergelijkbaar product</h3><p class="soft sm">Alleen wat nog ontbreekt of geschat is, wordt ingevuld.</p><input id="lq" type="search" data-c="likeQ" placeholder="Zoek een basisproduct" aria-label="Zoek een basisproduct"><ul class="list" id="ll">${L.map(x=>fItem(x,'likeIt')).join('')||'<li style="padding:10px 0">Niets gevonden op naam. Zoek hierboven.</li>'}</ul>`)},
 likeIt(e){const m=food(e.id),n=fill(V.d,m.v,m.n,true);closeSheet(true);render();toast(n+' waarden ingevuld')},
@@ -717,8 +737,8 @@ dob(t){const c=C();if(t.value&&t.value<today())c.dob=t.value;else delete c.dob;d
 addMeal(t){V.meal=t.value;V.tm=null;placeChange()},addDate(t){if(t.value){V.date=t.value;V.tm=null;placeChange()}},addTime:t=>V.tm=t.value,
 setTime(t){const o=copy(day(V.date));for(const i of o.items)if(i.m===V.mid&&(i.t||'')===t.dataset.old)setT(i,t.value);saveDay(V.date,o);t.dataset.old=t.value},repTime(t){setTpl(m=>{if(t.value)m.rep.t=t.value;else delete m.rep.t})},repDay(t){if(t.value&&t.value<=today()){V.rd=t.value;closeSheet(true);render(true)}},goDate(t){if(t.value)go('diary',{date:t.value})},
 fld:t=>V.d[t.dataset.k]=t.value,desc(){render()},
-pn(t){const n=+t.dataset.n,a=V.d.p[0]?.[0];if(V.d.ng){V.d.p=[[t.value.trim()||'1 portie',V.d.p[0]?.[1]||0]];V.d.rn=V.d.rn||a}else V.d.p[n]=[t.value.trim(),V.d.p[n]?.[1]||0]},
-pg(t){const g=num(t.value);if(V.d.ng){if(g){const x=V.d;for(const k in x.v)x.v[k]=+(x.v[k]*100/g).toPrecision(5);x.p=[[x.p[0]?.[0]||'1 portie',g]];x.sc=g/100;delete x.ng;render()}return}const n=+t.dataset.n;V.d.p[n]=[V.d.p[n]?.[0]||'',g||0];if(V.per&&!n)V.per=g||0;render()},
+pn(t){const n=+t.dataset.n,a=V.d.p[0]?.[0];if(V.d.ng){V.d.p=[[t.value.trim()||'1 portie',V.d.p[0]?.[1]||0]];V.d.rn=V.d.rn||a}else{if(n===V.d.cp)V.d.rn??=V.d.p[n][0];V.d.p[n]=[t.value.trim(),V.d.p[n]?.[1]||0]}},
+pg(t){const g=num(t.value);if(V.d.ng){if(g){const x=V.d;for(const k in x.v)x.v[k]=+(x.v[k]*100/g).toPrecision(5);x.p=[[x.p[0]?.[0]||'1 portie',g]];x.sc=g/100;x.sa=1;x.cp=0;delete x.ng;render()}return}const n=+t.dataset.n;if(n===V.d.cp){const x=V.d,w=x.p[n][1];if(!g)return render();if(g!==w){scaleV(x,w/g);x.rn??=x.p[n][0];x.sc=(x.sc||1)*g/w}}V.d.p[n]=[V.d.p[n]?.[0]||'',g||0];if(V.per&&!n)V.per=g||0;render()},
 per(t){V.per=+t.value;V.open=!!$('details')?.open;render()},
 val(t){const k=t.dataset.k,a=num(t.value),q=V.per?V.per/100:1;if(a==null)delete V.d.v[k];else V.d.v[k]=+(a/q/(SK[k].x||1)).toPrecision(6);if(V.d.e)delete V.d.e[k];t.classList.remove('e')},
 cfg(t){const k=t.dataset.k,c=C();if(k==='sex'||k==='model')c[k]=t.value;else{const a=num(t.value);if(k==='kcal'){if(a>=800)c.kcal=a}else if(a)c[k]=a;else delete c[k]}if(k==='sex'||k==='kg'||k==='bf')plan(true);if(c.phase==='self')c.setup=!!(c.sex&&ageNow());saveCfg();if(k!=='model')render()},
@@ -735,11 +755,11 @@ async openFile(t){const x=await t.files[0]?.text();if(x)confirmBox('Back-up teru
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)DO[b.dataset.a]?.(b.dataset,b);const r=e.target.closest('[data-t]');document.querySelectorAll('.chart output').forEach(o=>{if(!r)o.textContent=''});if(r)tip(r)});
 function tip(r){const o=r.closest('.chart').querySelector('output'),c=r.closest('.chart').getBoundingClientRect(),b=r.getBoundingClientRect();o.textContent=r.dataset.t;o.style.left=Math.max(0,Math.min(c.width-o.offsetWidth,b.left-c.left+b.width/2-o.offsetWidth/2))+'px'}
 document.addEventListener('pointermove',e=>{const r=e.target.closest?.('[data-t]');if(r)tip(r)});
-document.addEventListener('change',e=>{const c=e.target.dataset.c;if(c)CH[c]?.(e.target);if(e.target.id==='au'){const p=A.x.p.find(p=>p[0]===e.target.value),g=A.g||100;$('#aq').value=p?'1':String(g).replace('.',',');prev()}});
+document.addEventListener('change',e=>{const c=e.target.dataset.c;if(c)CH[c]?.(e.target);if(e.target.id==='au'){const p=A.x.p.find(p=>p[0]===e.target.value),/* Typte je al een gewicht voordat je gram koos, dan blijft dat getal staan. */ty=A.ty;A.ty=0;const g=ty>=20&&ty===num($('#aq').value)?ty:A.g||100;$('#aq').value=p?'1':String(g).replace('.',',');prev();const r=readA();if(r)A.g=r.g}});
 document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.g){const i=G.items[+t.dataset.g],a=num(t.value);if(a>0){setQ(i,a);$('#gk'+t.dataset.g).textContent=f(kcalOf(i),0);$('#gs').innerHTML=adjSum()}}
   if(t.id==='rq')mealPrev();
-  if(t.id==='aq'){prev();const r=readA();if(r)A.g=r.g}
+  if(t.id==='aq'){A.ty=num(t.value);prev();const r=readA();if(r)A.g=r.g}
   if(t.id==='q'){V.q=t.value;V.off=null;$('#res').innerHTML=results()}
   if(t.id==='lq'){const L=t.value.trim()?search(t.value,'').filter(x=>x.id[0]==='u'||x.id[0]==='n'):similar(V.d.n,V.d.v,8);$('#ll').innerHTML=L.slice(0,12).map(x=>fItem(x,'likeIt')).join('')}
   if(t.id==='desc'){const b=$('[data-a=ask],[data-a=share]');V.desc=t.value;if(b)b.disabled=!(V.desc.trim()||V.sh.p1)}
@@ -749,7 +769,6 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 addEventListener('online',()=>sync());setInterval(()=>roll(),60000);
 function normCfg(v){const c={...copy(DEF),...copy(v)};if(!c.mi){c.mi=1;if(!c.meals.some(isIntra))c.meals.push({id:'mi',name:'Tijdens training',intra:1})}return c}
 /* Een ander tabblad kan intussen iets hebben gewijzigd. */
-let puts=0;
 async function reload(){if($('#dlg').open||typing())return;const n=puts,d=await allDocs();if(n!==puts)return;const now=docsOf(),o=Object.fromEntries(Object.entries(d).filter(([k])=>goodKey(k)));let ch=false;for(const k of new Set([...Object.keys(now),...Object.keys(o)]))if(k!=='state/cfg'&&!same(now[k],o[k])){setDoc(k,o[k]??null);ch=true}if(o['state/cfg']&&!same(o['state/cfg'],now['state/cfg']))S.cfg=normCfg(o['state/cfg']);if(ch)refresh()}
 /* ---------- Start ---------- */
 async function load(){
@@ -761,6 +780,6 @@ async function load(){
   V.sh={};V.desc='';
   try{BASIS=await(await fetch('basis.json')).json();await load()}catch(e){$('#view').innerHTML='<p style="padding-top:24px">De app kan niet starten: '+esc(e.message||e)+'. Sluit hem en open hem opnieuw.</p>';return}
   if(history.state?.away)history.replaceState(null,'');
-  roll();render(true);navigator.storage?.persist?.().catch(()=>{});if(localStorage.getItem('voeding-csv')!=='3'){localStorage.setItem('voeding-csv','3');force=true}await loadSY();sync();syncHealth();
+  await fixWeights();roll();render(true);navigator.storage?.persist?.().catch(()=>{});if(localStorage.getItem('voeding-csv')!=='3'){localStorage.setItem('voeding-csv','3');force=true}await loadSY();sync();syncHealth();
 })();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
