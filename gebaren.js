@@ -7,7 +7,9 @@ const rowItems=(k,d=V.date)=>day(d).items.filter(i=>inRow(i,k));
 const rowName=L=>L[0].r?L[0].rn:food(L[0].f)?.n||'Verwijderd product';
 const swRow=(k,name,html)=>`<li class="sw" data-k="${esc(k)}"><button class="sw-del" data-a="rowDel" data-k="${esc(k)}" tabindex="-1" aria-label="${esc(name)} verwijderen">${svg('bin')}</button>${html}<button class="sw-more" data-a="rowMenu" data-k="${esc(k)}" aria-label="Opties voor ${esc(name)}">⋯</button></li>`;
 /* Wijzigt de dag en geeft een functie terug die dat ongedaan maakt. */
-function editDay(d,fn){const old=copy(day(d)),o=copy(old);fn(o);saveDay(d,o);return()=>{saveDay(d,old);render()}}
+function editDay(d,fn){const old=copy(day(d)),o=copy(old);fn(o);saveDay(d,o);
+  /* Kwam er intussen iets binnen van een ander toestel, dan blijft dat staan. */
+  return()=>{saveDay(d,mergeDay(copy(o),old,copy(day(d)),{}));render()}}
 function rowDelete(k){const d=V.date,L=rowItems(k,d);if(!L.length)return render();const u=editDay(d,o=>o.items=o.items.filter(i=>!inRow(i,k)));closeSheet(true);render();toast(rowName(L)+' verwijderd',u)}
 
 /* ---------- Verplaatsen ---------- */

@@ -415,8 +415,8 @@ diary(){
 add(){
   const tpl=V.tpl&&S.meals[V.tpl];
   return back(tpl?esc(tpl.name):V.grp?'Bij '+esc(V.grp.rn):'Toevoegen')+`${tpl||V.grp?'':`<div class="two">${placeHtml()}</div>`}
-  <div class="grid4" style="margin:12px 0"><button data-a="scan">${svg('scan')}Scan barcode</button><button data-a="go" data-id="plate">${svg('cam')}Foto van je bord</button><button data-a="newFood">${svg('plus')}Nieuw product</button><button data-a="quick">${svg('flash')}Snel invullen</button></div>${tpl||V.grp?'':'<button class="wide" style="margin-bottom:12px" data-a="grof">Uit eten of feestje: grof schatten</button>'}
-  <form data-s="off"><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Zoek een product" aria-label="Zoek een product" value="${esc(V.q)}"></form><div id="res">${results()}</div>`;
+  <div class="grid4" style="margin:12px 0"><button data-a="scan">${svg('scan')}Scan barcode</button><button data-a="go" data-id="plate">${svg('cam')}Foto van je bord</button><button data-a="newFood">${svg('plus')}Nieuw product</button><button data-a="quick">${svg('flash')}Snel invullen</button></div>
+  <form data-s="off"><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Zoek een product" aria-label="Zoek een product" value="${esc(V.q)}"></form>${tpl||V.grp?'':'<button class="wide" style="margin-top:12px" data-a="grof">Uit eten of feestje: grof schatten</button>'}<div id="res">${results()}</div>`;
 },
 foods(){
   return`<div class="top"><h1>Producten</h1><button data-a="newAsk">Nieuw</button></div><form data-s="off"><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Zoek in producten, maaltijden en dagboek" aria-label="Zoek in producten, maaltijden en dagboek" value="${esc(V.q)}"></form><div id="res">${results()}</div>`;
