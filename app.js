@@ -76,6 +76,8 @@ function avg(days){
   for(const k in t.v)t.v[k]/=days.length||1;
   return{...t,days,items};
 }
+/* Wat het scherm Voedingsstoffen laat zien: één regel, één dag of een periode. */
+const nutT=()=>V.ni?{...total(V.ni.items),days:[V.nd],items:V.ni.items}:V.nd?avg([V.nd]):period(V.period);
 const MINCOV=.6;
 function part(k,t){
   if(t.cov[k]<MINCOV)return null;
@@ -315,7 +317,7 @@ const slot=id=>C().meals.some(m=>m.id===id&&!m.off)?id:C().meals.find(m=>!m.off)
 function applyRep(d){
   const L=Object.entries(S.meals).filter(([id,m])=>repOn(m,d)&&!(day(d).ap||[]).includes(id));if(!L.length)return 0;
   const o=copy(day(d));o.ap??=[];
-  for(const[id,m]of L){o.ap.push(id);const r='v.'+id+'.'+d;let k=0;for(const i of portion(m)){const n={...i,id:r+'.'+k++,m:slot(m.rep.meal),r,rn:m.name},t=isIntra(mealOf(d,n.m))?'':m.rep.t||usualT(n.m);setT(n,t,2);o.items.push(n)}}
+  for(const[id,m]of L){o.ap.push(id);const r='v.'+id+'.'+d;let k=0;for(const i of portion(m)){const n={...i,id:r+'.'+k++,m:slot(m.rep.meal),...(m.solo?{}:{r,rn:m.name,ri:id})},t=isIntra(mealOf(d,n.m))?'':m.rep.t||usualT(n.m);setT(n,t,2);o.items.push(n)}}
   saveDay(d,o);return L.length;
 }
 /* Eén portie van een maaltijd of recept. */
@@ -329,7 +331,7 @@ function roll(again){
 }
 /* ---------- Schermen ---------- */
 const V={v:'home',date:today(),period:7,q:'',meal:'',tab:'meals'};
-const ICO={scan:'<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M12 9v6M16 9v6"/>',cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',plus:'<path d="M12 5v14M5 12h14"/>',flash:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'};
+const ICO={bin:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',scan:'<path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M12 9v6M16 9v6"/>',cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',plus:'<path d="M12 5v14M5 12h14"/>',flash:'<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'};
 const svg=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
 const bar=(r,over)=>`<span class="bar"><i class="${over?'over':''}" style="width:${Math.min(100,Math.max(0,r*100||0)).toFixed(1)}%"></i></span>`;
 const macros=v=>`<div class="mac">${['prot','carb','fat'].map(k=>`<div><span>${SK[k].n}</span><b>${f(v[k],0)}</b> <span style="display:inline">/ ${f(goal(k),0)} g</span>${bar(v[k]/goal(k))}</div>`).join('')}</div>`;
@@ -378,9 +380,9 @@ diary(){
   if(rest.length&&d>today())h+=`<div class="note" style="margin-top:14px">Vaste maaltijden komen op de dag zelf vanzelf in je dagboek.<br><button data-a="rep">Nu al invullen</button></div>`;
   for(const m of mealIds(d)){
     const L=o.items.filter(i=>i.m===m.id),k=L.reduce((a,i)=>a+kcalOf(i),0);
-    h+=`<section class="meal"><header><h3>${esc(m.name)}</h3>${timeBtn(m,L)}<span class="num">${L.length?f(k,0):''}</span><button class="bare" data-a="mealMenu" data-id="${m.id}" aria-label="Meer voor ${esc(m.name)}">⋯</button><button data-a="add" data-id="${m.id}" aria-label="Toevoegen aan ${esc(m.name)}">+</button></header>${L.length?`<ul class="list" style="margin-top:6px">${L.map((i,n)=>{if(i.r){if(L.findIndex(z=>z.r===i.r)!==n)return'';const G=L.filter(z=>z.r===i.r);return`<li><button class="item" data-a="group" data-id="${i.r}"><span><b>${esc(i.rn)}</b><small>${G.length} ${G.length===1?'product':'producten'}: ${esc(G.map(z=>food(z.f)?.n||'?').join(', ')).slice(0,90)}</small></span><span class="num">${f(G.reduce((a,z)=>a+kcalOf(z),0),0)}</span></button></li>`}const x=food(i.f);return`<li><button class="item" data-a="entry" data-id="${i.id}"><span><b>${esc(x?.n||'Verwijderd product')}</b><small>${i.t&&timesOf(L).length>1?i.t+' · ':''}${amtText(i)}${x?.b?' · '+esc(x.b):''}</small></span><span class="num">${f(kcalOf(i),0)}</span></button></li>`}).join('')}</ul>`:''}</section>`;
+    h+=`<section class="meal" data-m="${esc(m.id)}"><header><h3>${esc(m.name)}</h3>${timeBtn(m,L)}<span class="num">${L.length?f(k,0):''}</span><button class="bare" data-a="mealMenu" data-id="${m.id}" aria-label="Meer voor ${esc(m.name)}">⋯</button><button data-a="add" data-id="${m.id}" aria-label="Toevoegen aan ${esc(m.name)}">+</button></header>${L.length?`<ul class="list" style="margin-top:6px">${L.map((i,n)=>{if(i.r){if(L.findIndex(z=>z.r===i.r)!==n)return'';const G=L.filter(z=>z.r===i.r);return swRow('r:'+i.r,i.rn,`<button class="item" data-a="group" data-id="${i.r}"><span><b>${esc(i.rn)}</b><small>${G.length} ${G.length===1?'product':'producten'}: ${esc(G.map(z=>food(z.f)?.n||'?').join(', ')).slice(0,90)}</small></span><span class="num">${f(G.reduce((a,z)=>a+kcalOf(z),0),0)}</span></button>`)}const x=food(i.f);return swRow('i:'+i.id,x?.n||'Verwijderd product',`<button class="item" data-a="entry" data-id="${i.id}"><span><b>${esc(x?.n||'Verwijderd product')}</b><small>${i.t&&timesOf(L).length>1?i.t+' · ':''}${amtText(i)}${x?.b?' · '+esc(x.b):''}</small></span><span class="num">${f(kcalOf(i),0)}</span></button>`)}).join('')}</ul>`:''}</section>`;
   }
-  h+=cmpCard(d);
+  h+=gestureHint(o)+cmpCard(d);
   return h+`<div class="tools" style="margin-top:28px"><button data-a="nuts" data-d="1">Alle voedingsstoffen</button><button data-a="copyDay">Dag kopiëren</button><button data-a="extra">Extra maaltijd</button>${o.items.length?'<button class="warn" data-a="clearDay">Dag leegmaken</button>':''}</div>`;
 },
 add(){
@@ -393,8 +395,8 @@ foods(){
   return`<div class="top"><h1>Producten</h1><button data-a="newFood">Nieuw</button></div><form data-s="off"><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Zoek in producten, maaltijden en dagboek" aria-label="Zoek in producten, maaltijden en dagboek" value="${esc(V.q)}"></form><div id="res">${results()}</div>`;
 },
 nuts(){
-  const t=V.nd?avg([V.nd]):period(V.period);
-  let h=back('Voedingsstoffen')+`<p class="soft">${V.nd?cap(dname(V.nd)):V.period===1?'Vandaag':`Gemiddeld per dag over ${t.days.length} ${t.days.length===1?'dag':'dagen'}`}. Tik op een stof om te zien waar hij uit komt.</p>`;
+  const t=nutT();
+  let h=back('Voedingsstoffen')+`<p class="soft">${V.ni?'<b>'+esc(V.ni.n)+'</b>, '+f(t.v.kcal,0)+' kcal. De percentages zijn van je dagdoel':V.nd?cap(dname(V.nd)):V.period===1?'Vandaag':`Gemiddeld per dag over ${t.days.length} ${t.days.length===1?'dag':'dagen'}`}. Tik op een stof om te zien waar hij uit komt.</p>`;
   for(const g in GROEP)h+=`<h2>${GROEP[g]}</h2>`+STOF.filter(s=>s.g===g&&!s.hide).map(s=>{const k=s.k,d=['kcal','carb','fat','prot'].includes(k)?goal(k):s.d?goal(k):null,m=limit(k),v=t.v[k],cv=t.cov[k];
     const none=!t.kc||cv<.05;const over=m&&v>m;
     return`<button class="nut" data-a="nut" data-id="${k}"><b>${s.n}</b><span>${none?'geen gegevens':`${sh(k,v)}${d?` · <b>${f(v/d*100,0)}%</b>`:m?` · ${over?'boven':'onder'} ${sh(k,m)}`:''}`}</span>${(d||m)&&!none?bar(v/(d||m),over):''}${!none&&cv<.9?`<small class="sm">Bekend voor ${f(cv*100,0)}% van je calorieën, dus waarschijnlijk hoger.</small>`:''}</button>`}).join('');
@@ -454,7 +456,7 @@ function results(){
   if(V.v==='foods')return foodsRes();
   const q=V.q.trim(),L=search(q,V.meal),w=norm(q);
   const F=q?[]:Object.values(S.foods).filter(x=>x.fav&&!x.hide).sort((a,b)=>(usage()[b.id]?.n||0)-(usage()[a.id]?.n||0)||a.n.localeCompare(b.n));
-  const M=V.tpl||V.grp?[]:Object.entries(S.meals).filter(([,m])=>m.items.length&&(!w||norm(m.name).includes(w)));
+  const M=V.tpl||V.grp?[]:Object.entries(S.meals).filter(([,m])=>m.items.length&&!m.solo&&(!w||norm(m.name).includes(w)));
   let h='';
   if(F.length)h+=`<h2 style="font-size:20px;margin-top:18px">Favorieten</h2><ul class="list">${F.map(x=>{const a=lastAmt(x);return`<li class="row"><button class="item g" data-a="pick" data-id="${esc(x.id)}"><span><b>${esc(x.n)}</b><small>${amtText({f:x.id,...a})}${x.b?' · '+esc(x.b):''}</small></span><span class="num">${f((x.v.kcal||0)*a.g/100,0)}</span></button><button class="plus" data-a="favAdd" data-id="${esc(x.id)}" aria-label="${esc(x.n)} meteen toevoegen">+</button></li>`}).join('')}</ul>`;
   if(M.length)h+=`<h2 style="font-size:20px;margin-top:18px">Mijn maaltijden</h2><ul class="list">${M.map(([id,m])=>`<li class="row"><button class="item g" data-a="mealPick" data-id="${id}"><span><b>${esc(m.name)}</b><small>${m.items.length} ${m.items.length===1?'product':'producten'}</small></span><span class="num">${f(portion(m).reduce((a,i)=>a+kcalOf(i),0),0)}</span></button>${plusBtn('useTpl',id,m.name)}</li>`).join('')}</ul>`;
@@ -527,12 +529,12 @@ function readA(){const q=num($('#aq').value),u=$('#au').value,p=A.x.p?.find(p=>p
 function prev(){const r=readA(),v=k=>r&&A.x.v[k]!=null?f(A.x.v[k]*r.g/100,0):'–';$('#ap').innerHTML=[['kcal','kcal'],['prot','eiwit'],['carb','koolh.'],['fat','vet']].map(([k,l])=>`<span><b>${v(k)}</b><span class="soft sm">${l}</span></span>`).join('')}
 function addItems(items,d=V.date,m=V.meal){
   if(V.tpl){const o=copy(S.meals[V.tpl]);o.items.push(...items.map(({f,g,q,u})=>({f,g,...(u?{q,u}:{})})));put('meals/'+V.tpl,o);return}
-  const o=copy(day(d)),ids=[],G={};for(const i of items){const n={f:i.f,g:i.g,...(i.u?{q:i.q,u:i.u}:{}),...(V.grp?V.grp:i.r?{r:G[i.r]??=uid(),rn:i.rn}:{}),id:uid(),m:i.m||m};newT(n,i,d);ids.push(n.id);o.items.push(n)}
+  const o=copy(day(d)),ids=[],G={};for(const i of items){const n={f:i.f,g:i.g,...(i.u?{q:i.q,u:i.u}:{}),...(V.grp?V.grp:i.r?{r:G[i.r]??=uid(),rn:i.rn,...(i.ri?{ri:i.ri}:{})}:{}),id:uid(),m:i.m||m};newT(n,i,d);ids.push(n.id);o.items.push(n)}
   saveDay(d,o);return()=>{const o=copy(day(d));o.items=o.items.filter(i=>!ids.includes(i.id));saveDay(d,o);render()};
 }
 const guessMeal=()=>{const L=C().meals.filter(m=>!m.off),h=new Date().getHours()+new Date().getMinutes()/60,t=[[/ontbijt/i,5,10.5],[/lunch/i,11.5,14.5],[/avond|diner/i,17,20.5]].find(([,a,b])=>h>=a&&h<b),x=t&&L.find(m=>t[0].test(m.name));return(x||L.find(m=>/tussen|snack/i.test(m.name))||L[0]).id};
 const blank=(o={})=>({id:'e'+uid(),n:'',b:'',bc:'',v:{},e:{},p:[],s:'zelf ingevuld',...o});
-const editFood=(x,o={})=>go('food',{d:copy({p:[],e:{},...x}),per:0,open:false,msg:'',after:false,...o});
+const editFood=(x,o={})=>go('food',{swap:null,d:copy({p:[],e:{},...x}),per:0,open:false,msg:'',after:false,...o});
 /* Kopiëren naar een andere dag of maaltijd. */
 function copySheet(title,items,keepMeal){
   V.cp={items,keepMeal};
@@ -597,17 +599,17 @@ function tplSheet(id){
 }
 const setTpl=fn=>{const m=copy(S.meals[V.tid]);fn(m);put('meals/'+V.tid,m)};
 /* ---------- Acties ---------- */
-const DO={
+const DO={...ROW,
 tabGo:e=>go(e.id,{tpl:null,q:'',off:null,...(e.id==='diary'?{date:today()}:{})}),go:e=>go(e.id,e.id==='plate'&&!V.sh?{sh:{}}:{}),
-back(){const f=V.from;V.sh={};if(V.v==='food'&&V.after)return go('add');if(V.v==='plan')return go('home');if(V.v==='cmp')return go(f==='diary'?f:'home');if(V.v==='add')return V.tpl?go('foods',{tpl:null}):go('diary');if(V.v==='plate')return go('add');if(V.v==='label')return go('food');if(V.v==='nuts')return go(V.nd?'diary':'home');if(V.v==='food')return go(f==='diary'||f==='add'?f:'foods');go('home')},
+back(){const f=V.from;V.sh={};if(V.v==='food'&&V.after)return go('add');if(V.v==='plan')return go('home');if(V.v==='cmp')return go(f==='diary'?f:'home');if(V.v==='add')return V.tpl&&V.tb?.tid===V.tpl?tplBack():V.tpl?go('foods',{tpl:null}):go('diary');if(V.v==='plate')return go('add');if(V.v==='label')return go('food');if(V.v==='nuts')return go(V.nd?'diary':'home');if(V.v==='food')return go(f==='diary'||f==='add'?f:'foods');go('home')},
 close:()=>closeSheet(),undo(){undo?.();undo=null;$('#toast').textContent=''},yes(){const y=V.yes;closeSheet(true);y();hist()},
 period(e){V.period=+e.n;render()},
 date(e){V.date=plus(V.date,+e.n);render(true)},
 pickDate:()=>sheet(`<h3>Ga naar een dag</h3><input id="pd" type="date" data-c="goDate" value="${V.date}"><button class="wide" data-a="tabGo" data-id="diary">Vandaag</button>`),
-nuts:e=>go('nuts',{nd:e.d?V.date:null}),
+nuts:e=>go('nuts',{ni:null,nd:e.d?V.date:null}),
 cmp:e=>go('cmp',{cd:e.id}),cmpDay(e){V.cd=e.id;render(true)},cmpTick:e=>cmpTick(e.id),cmpFind:e=>go('add',{tpl:null,grp:null,date:V.cd,meal:guessMeal(),q:e.id.split(',').slice(-2).join(' ').trim(),off:null}),
 score(e){const s=scores(period(V.period)).list.find(s=>s.id===e.id),t=period(V.period);sheet(`<h3>${s.n}: ${s.v??'?'} van 100</h3><p class="soft sm">Het gemiddelde van deze stoffen. Haal je de aanbeveling, dan is een stof 100. Een stof met een grens is 100 zolang je eronder blijft.</p>${s.p.map(p=>`<div class="sc"><span>${SK[p.k].n.replace(/^waarvan v/,'V')} <span class="soft sm">${p.s==null?'':sh(p.k,t.v[p.k])+' van '+(limit(p.k)?'max. ':'')+sh(p.k,limit(p.k)||goal(p.k))}</span></span><span class="num">${p.s==null?'?':Math.round(p.s*100)}</span>${bar(p.s||0)}</div>`).join('')}${s.p.some(p=>p.s==null)?'<p class="soft sm">Bij een vraagteken is de stof van te weinig producten bekend. Die telt niet mee.</p>':''}`)},
-nut(e){const t=V.nd?avg([V.nd]):period(V.period),k=e.id,s=SK[k],d=s.d||MACRO.slice(0,3).includes(k)||k==='fat'?goal(k):null,n=t.days.length,top=contrib(k,t.items).slice(0,8);
+nut(e){const t=nutT(),k=e.id,s=SK[k],d=s.d||MACRO.slice(0,3).includes(k)||k==='fat'?goal(k):null,n=t.days.length,top=contrib(k,t.items).slice(0,8);
   const rich=s.d?BASIS.filter(x=>x.t&&valOf(x,k)).map(x=>({x,a:valOf(x,k)*x.p[0][1]/100})).sort((a,b)=>b.a-a.a).slice(0,5):[];
   sheet(`<h3>${s.n}: ${sh(k,t.v[k])}</h3><p>${d?`Aanbevolen: ${sh(k,d)} per dag. `:''}${limit(k)?`Blijf onder ${sh(k,limit(k))} per dag. `:''}${s.ul?`Veilige bovengrens: ${sh(k,s.ul)}. `:''}${t.est[k]>.05?`Ongeveer ${f(t.est[k]*100,0)}% hiervan is geschat.`:''}</p>${top.length?`<h3 style="font-size:18px">Waar het uit komt</h3><ul class="list">${top.map(c=>`<li class="row" style="padding:8px 0"><span class="g">${esc(c.x.n)}</span><span>${sh(k,c.a/n)} · ${f(c.r*100,0)}%</span></li>`).join('')}</ul>`:''}${rich.length?`<h3 style="font-size:18px">Goede bronnen</h3><ul class="list">${rich.map(c=>`<li class="row" style="padding:8px 0"><span class="g">${esc(c.x.n)} <span class="soft sm">${esc(c.x.p[0][0])}, ${f(c.x.p[0][1],0)} g</span></span><span>${sh(k,c.a)}</span></li>`).join('')}</ul>`:''}<button class="wide" data-a="close">Sluiten</button>`)},
 add:e=>go('add',{tpl:null,grp:null,q:'',off:null,meal:e.id||guessMeal(),...(V.v==='home'?{date:today()}:{})}),
@@ -632,9 +634,9 @@ porAsk(){const r=readA();sheet(`<h3>Portie van ${esc(A.x.n)}</h3><form class="st
 adjDel(e){G.items.splice(+e.n,1);adjSheet()},
 adjMul(e){for(const i of G.items)setQ(i,+((i.u?i.q:i.g)*e.n).toFixed(3));adjSheet()},
 adjSave(){const u=adjStore(x=>x);closeSheet(true);render();toast(G.items.length?G.name+' aangepast':G.name+' verwijderd',u)},
-adjAdd(){const r={r:G.id,rn:G.name},m=(G.items[0]||day(V.date).items.find(i=>i.r===G.id)).m;adjStore(x=>x);go('add',{tpl:null,grp:r,q:'',off:null,meal:m})},
+adjAdd(){const r={r:G.id,rn:G.name},first=G.items[0]||day(V.date).items.find(i=>i.r===G.id),m=first.m;if(first.ri)r.ri=first.ri;adjStore(x=>x);go('add',{tpl:null,grp:r,q:'',off:null,meal:m})},
 adjCopy(){adjStore(x=>x);render();if(G.items.length)copySheet(G.name+' kopiëren',G.items)},
-adjSplit(){const u=adjStore(L=>L.map(({r,rn,...i})=>i));closeSheet(true);render();toast('Nu losse regels',u)},
+adjSplit(){const u=adjStore(L=>L.map(({r,rn,ri,...i})=>i));closeSheet(true);render();toast('Nu losse regels',u)},
 adjRemove(){const u=adjStore(()=>[]);closeSheet(true);render();toast(G.name+' verwijderd',u)},
 fav(e,b){const id=keep(A.x),on=!S.foods[id].fav,x=copy(S.foods[id]);if(on)x.fav=1;else delete x.fav;put('foods/'+id,x);b.textContent=on?'★':'☆';b.setAttribute('aria-pressed',on);if(V.v==='add'&&$('#res'))$('#res').innerHTML=results()},
 favAdd(e){const x=food(e.id),u=addItems([{f:keep(x),...lastAmt(x)}]);if(V.grp){const id=V.grp.r;V.grp=null;go('diary');return adjust(id)}render();toast(x.n+' toegevoegd',u)},
@@ -646,7 +648,7 @@ mealMenu(e){const L=day(V.date).items.filter(i=>i.m===e.id),n=esc(mName(V.date,e
 copyMeal:()=>copySheet(mName(V.date,V.mid)+' kopiëren',day(V.date).items.filter(i=>i.m===V.mid)),
 yesterday(){const u=addItems(day(plus(V.date,-1)).items.filter(i=>i.m===V.mid),V.date,V.mid);closeSheet(true);render();toast('Overgenomen',u)},
 mealClear(){const d=V.date,old=copy(day(d)),o=copy(old);o.items=o.items.filter(i=>i.m!==V.mid);saveDay(d,o);closeSheet(true);render();toast('Leeggemaakt',()=>{saveDay(d,old);render()})},
-mealSave(){const id=uid(),L=day(V.date).items.filter(i=>i.m===V.mid);put('meals/'+id,{name:mName(V.date,V.mid),items:L.map(({f,g,q,u})=>({f,g,...(u?{q,u}:{})})),rep:{on:false,days:[0,1,2,3,4,5,6],meal:slot(V.mid)}});tplSheet(id)},
+mealSave(){const id=uid(),L=day(V.date).items.filter(i=>i.m===V.mid);put('meals/'+id,{name:mName(V.date,V.mid),items:L.map(({f,g,q,u})=>({f,g,...(u?{q,u}:{})})),rep:{on:false,days:[0,1,2,3,4,5,6],meal:slot(V.mid)}});V.tb=null;tplSheet(id)},
 copyDay(){const L=day(V.date).items;L.length?copySheet('Hele dag kopiëren',L,true):toast('Deze dag is nog leeg.')},
 doCopy(){const d=$('#cd').value,n=Math.min(31,Math.max(1,Math.round(num($('#cn').value)||1))),{items,keepMeal}=V.cp;if(!d)return toast('Kies een dag.');const m=$('#cm')?.value,U=[];for(let i=0;i<n;i++){const to=plus(d,i);if(keepMeal){const ex=(day(V.date).extra||[]).filter(x=>items.some(i=>i.m===x.id)&&!(day(to).extra||[]).some(y=>y.id===x.id));if(ex.length){const o=copy(day(to));o.extra=(o.extra||[]).concat(ex);saveDay(to,o)}}const tpl=V.tpl;V.tpl=null;U.push(addItems(items.map(i=>keepMeal||i.m===m?i:{...i,m,t:''}),to));V.tpl=tpl}closeSheet(true);render();toast(`Gekopieerd naar ${dname(d,{weekday:'short',day:'numeric',month:'short'}).toLowerCase()}${n>1?` en ${n-1} ${n===2?'dag':'dagen'} erna`:''}`,()=>U.forEach(u=>u()))},
 extra:()=>sheet(`<h3>Extra maaltijd voor deze dag</h3><form class="stack" data-s="extra"><input id="ex" placeholder="Bijvoorbeeld: na de training" aria-label="Naam"><button class="pri wide">Toevoegen</button></form><p class="soft sm">Je vaste maaltijden pas je aan bij Instellingen.</p>`,'#ex'),
@@ -655,9 +657,9 @@ clearDay(){const d=V.date,old=copy(day(d));saveDay(d,{...old,items:[]});render()
 rep(){applyRep(V.date);render()},
 quick:()=>sheet(`<h3>Snel invullen</h3><form class="stack" data-s="quick"><label>Naam<input id="qn" placeholder="Snel ingevuld"></label><div class="two">${['kcal','prot','carb','fat'].map(k=>`<label>${SK[k].n} (${SK[k].u})<input id="q_${k}" inputmode="decimal"></label>`).join('')}</div><button class="pri wide">Toevoegen</button></form>`,'#q_kcal'),
 newFood:()=>editFood(blank(),{after:V.v==='add'}),own:e=>editFood(halfFood(e.id),{after:V.v==='add'||V.v==='home'}),
-ownPhoto:e=>{const d=halfFood(e.id),after=V.v==='add'||V.v==='home';V.sh={};go('label',{d,after,desc:'',sh:{}})},
+ownPhoto:e=>{const d=halfFood(e.id),after=V.v==='add'||V.v==='home';V.sh={};go('label',{swap:null,d,after,desc:'',sh:{}})},
 labelFor:()=>go('label',{sh:{}}),editFood:e=>editFood(S.foods[e.id]),
-saveFood(){const x=V.d;if(!x.n.trim())return toast('Geef het product een naam.');if(x.v.kcal==null)return toast('Vul de calorieën in.');x.n=x.n.trim();delete x._h;cleanPor(x);reweigh(x);if(!Object.keys(x.e||{}).length)delete x.es;put('foods/'+x.id,copy(x));if(V.after){V.after=false;go('add',{q:'',off:null});amount(S.foods[x.id])}else{go(V.from==='diary'?'diary':'foods',{tab:'foods'});toast('Opgeslagen')}},
+saveFood(){const x=V.d;if(!x.n.trim())return toast('Geef het product een naam.');if(x.v.kcal==null)return toast('Vul de calorieën in.');x.n=x.n.trim();delete x._h;cleanPor(x);reweigh(x);if(!Object.keys(x.e||{}).length)delete x.es;put('foods/'+x.id,copy(x));if(V.swap)return swapFood(x);if(V.after){V.after=false;go('add',{q:'',off:null});amount(S.foods[x.id])}else{go(V.from==='diary'?'diary':'foods',{tab:'foods'});toast('Opgeslagen')}},
 hideFood(){const x=V.d;confirmBox(`${x.n} uit je lijst halen?`,'Uit de lijst halen',()=>{put('foods/'+x.id,{...S.foods[x.id],hide:1});go('foods',{tab:'foods'})},'Dagen waarop je het at, blijven kloppen.')},
 like(){const L=similar([V.d.n,V.d.b].join(' '),V.d.v,8);sheet(`<h3>Vergelijkbaar product</h3><p class="soft sm">Alleen wat nog ontbreekt of geschat is, wordt ingevuld.</p><input id="lq" type="search" data-c="likeQ" placeholder="Zoek een basisproduct" aria-label="Zoek een basisproduct"><ul class="list" id="ll">${L.map(x=>fItem(x,'likeIt')).join('')||'<li style="padding:10px 0">Niets gevonden op naam. Zoek hierboven.</li>'}</ul>`)},
 likeIt(e){const m=food(e.id),n=fill(V.d,m.v,m.n,true);closeSheet(true);render();toast(n+' waarden ingevuld')},
@@ -667,12 +669,12 @@ async share(e){const L=Object.values(V.sh).filter(Boolean),t=manual(e.id,e.id===
 paste(e){try{answer(e.id,parse(e.id,$('#paste').value))}catch(x){$('#amsg').textContent=x.message}},
 plateAdd(){const o=V.pl,L=o.onderdelen.filter(i=>i.gram>0).map(i=>{const v=clean(i.waarden),x={id:'a'+uid(),n:i.naam,b:'',v,e:allEst(v),es:[`een foto of beschrijving (${who()})`],p:[],s:'schatting van '+who()};put('foods/'+x.id,x);return{f:x.id,g:+i.gram}});if(!L.length)return toast('Er is niets om toe te voegen.');const u=addItems(L.length>1?L.map(i=>({...i,r:'n',rn:o.gerecht||'Maaltijd van foto'})):L);V.desc='';V.sh={};const t=V.tpl;go(t?'foods':'diary');toast(`${o.gerecht||'Maaltijd'} toegevoegd`,u)},
 tab(e){V.tab=e.id;render()},
-newTpl(){const id=uid();put('meals/'+id,{name:'Nieuwe maaltijd',items:[],rep:{on:false,days:[0,1,2,3,4,5,6],meal:slot('')}});render();tplSheet(id)},
-tpl:e=>tplSheet(e.id),tplDel(e){setTpl(m=>m.items.splice(+e.n,1));tplSheet(V.tid)},tplAdd:()=>go('add',{grp:null,tpl:V.tid,q:'',off:null}),
-tplDone(){applyRep(today());closeSheet(true);render()},
+newTpl(){const id=uid();put('meals/'+id,{name:'Nieuwe maaltijd',items:[],rep:{on:false,days:[0,1,2,3,4,5,6],meal:slot('')}});render();V.tb=null;tplSheet(id)},
+tpl(e){V.tb=null;tplSheet(e.id)},tplDel(e){setTpl(m=>m.items.splice(+e.n,1));tplSheet(V.tid)},tplAdd:()=>go('add',{grp:null,tpl:V.tid,q:'',off:null}),
+tplDone(){applyRep(today());tplFinish();closeSheet(true);render()},
 tplRemove(){const id=V.tid,m=S.meals[id];put('meals/'+id,null);closeSheet(true);render();toast('Verwijderd',()=>{put('meals/'+id,m);render()})},
 repDay(e){setTpl(m=>{const i=m.rep.days.indexOf(+e.n);i<0?m.rep.days.push(+e.n):m.rep.days.splice(i,1)});tplSheet(V.tid)},
-useTpl(e){const m=S.meals[e.id],u=addItems(portion(m).map(i=>({...i,r:'n',rn:m.name})));go('diary');toast(m.name+' toegevoegd',u)},
+useTpl(e){const m=S.meals[e.id],u=addItems(portion(m).map(i=>({...i,r:'n',rn:m.name,ri:e.id})));go('diary');toast(m.name+' toegevoegd',u)},
 mealUp(e){const L=C().meals,i=L.findIndex(m=>m.id===e.id);let j=i-1;while(j>0&&L[j].off)j--;[L[i],L[j]]=[L[j],L[i]];saveCfg();render()},
 mealOff(e){C().meals.find(m=>m.id===e.id).off=1;saveCfg();render()},
 mealNew(){C().meals.push({id:uid(),name:'Nieuwe maaltijd'});saveCfg();render()},

@@ -8,6 +8,7 @@ Voedingsdagboek voor op de telefoon, met micronutriënten, barcodescanner, score
 - `index.html`, `app.js`, `app.css`, `stoffen.js`: de app. Je dagboek staat in IndexedDB op het toestel, nooit in deze repository.
 - `basis.json`: basisproducten met micronutriënten.
 - `sync.js`: houdt gekoppelde toestellen gelijk via de back-up in Google Drive (samenvoegen per dag en per regel).
+- `gebaren.js`: slepen, swipen en het menu per regel in het dagboek.
 - `koppeling.gs`: script voor Google Apps Script dat een back-up en een dagoverzicht in je eigen Google Drive zet.
 - `sw.js`: bewaart de app offline. Draai `node bouw.cjs` na elke wijziging, anders krijgt niemand de nieuwe versie.
 

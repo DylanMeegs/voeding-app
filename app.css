@@ -113,3 +113,16 @@ a{color:inherit}
 .meal header .time{width:auto;padding:0 8px;font:600 15px/1 var(--body,inherit);background:none;color:var(--soft);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 .por{border:0;margin:0;padding:0;display:grid;gap:8px}.por legend{padding:0;margin-bottom:6px;color:var(--soft);font-size:14px}.por .row input{margin:0;min-width:0}.por .row input+input{width:84px;flex:none;text-align:right}.por .row button{width:44px;padding:0;flex:none}
 .item>span:last-child{text-align:right}.item>span:first-child{text-align:left}.por{margin-top:4px}
+
+.sw{position:relative;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.sw>.item{position:relative;background:var(--bg);touch-action:pan-y;z-index:1}
+.sw-del,.sw-more{position:absolute;inset:0 auto 0 0;width:72px;border-radius:0;padding:0;display:grid;place-items:center;visibility:hidden}
+.sw-more{inset:0 0 0 auto;font-size:26px;line-height:1}
+.sw-del{background:#c8201f;color:#fff}.sw-del svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.to-del .sw-del,.to-more .sw-more{visibility:visible}.sw.to-del{background:#c8201f}.sw.to-more{background:var(--fill)}
+.sw.full .sw-del,.sw.full .sw-more{transform:scale(1.25)}
+.sw.lift{opacity:.35}.ghost{position:fixed;z-index:5;list-style:none;border-radius:8px;box-shadow:0 6px 24px #0006;pointer-events:none;background:var(--bg)}.ghost .item{padding:9px 10px;border-radius:8px}
+.dragging{cursor:grabbing}.dragging .meal{border-radius:8px}.meal.drop{background:var(--fill);box-shadow:0 0 0 6px var(--fill)}
+.list>.sw.ins{border-top-color:var(--acc);box-shadow:0 -2px 0 var(--acc);overflow:visible}
+.menu{display:grid;gap:8px}.menu button{text-align:left}
+@media (hover:hover) and (pointer:fine){.sw>.item{width:calc(100% - 44px)}.sw>.sw-more{visibility:visible;width:44px;background:none;color:var(--soft);font-size:22px}.sw>.sw-more:hover{color:var(--ink);background:var(--fill)}.sw.to-more>.sw-more{width:72px}.sw>.item{cursor:grab}.dragging *{cursor:grabbing!important}}

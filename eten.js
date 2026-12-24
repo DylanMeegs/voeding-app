@@ -53,7 +53,7 @@ function mealSheet(m,id){
   <div class="prev" id="rp"></div>${placeBox()}<button class="pri wide" data-a="mealAdd">Toevoegen aan je dagboek</button>${id?`<button class="wide" data-a="tpl" data-id="${esc(id)}">Maaltijd wijzigen</button>`:''}`);
   mealPrev();
 }
-const mealScaled=()=>{const n=num($('#rq').value);return n>0?portion(R.m).map(({f,g,q,u})=>({f,g:+(g*n).toFixed(2),...(u?{q:+(q*n).toFixed(3),u}:{}),r:'n',rn:R.m.name})):null};
+const mealScaled=()=>{const n=num($('#rq').value);return n>0?portion(R.m).map(({f,g,q,u})=>({f,g:+(g*n).toFixed(2),...(u?{q:+(q*n).toFixed(3),u}:{}),r:'n',rn:R.m.name,...(R.id||R.m.ri?{ri:R.id||R.m.ri}:{})})):null};
 function mealPrev(){const L=mealScaled(),v=L&&total(L).v;$('#rp').innerHTML=[['kcal','kcal'],['prot','eiwit'],['carb','koolh.'],['fat','vet']].map(([k,l])=>`<span><b>${v?f(v[k],0):'–'}</b><span class="soft sm">${l}</span></span>`).join('')}
 /* ---------- Zoeken in producten, maaltijden en dagboek ---------- */
 const hit=(w,...s)=>{const h=norm(s.join(' '));return w.every(t=>h.includes(t))};
@@ -83,7 +83,7 @@ function foodsRes(){
     const u=usage(),L=Object.values(S.foods).filter(x=>!x.hide).sort((a,b)=>(b.fav||0)-(a.fav||0)||(u[b.id]?.n||0)-(u[a.id]?.n||0)||a.n.localeCompare(b.n));
     return h+`<ul class="list" style="margin-top:14px">${L.map(foodRow).join('')}</ul>${L.length?'':'<p class="soft">Producten die je gebruikt of zelf toevoegt, komen hier te staan.</p>'}`;
   }
-  const mm=M.filter(([,m])=>hit(w,m.name)||m.items.some(i=>hit(w,food(i.f)?.n||''))),L=search(q,''),H=diaryHits(w);let h='';
+  const mm=M.filter(([,m])=>!m.solo&&hit(w,m.name)||m.items.some(i=>hit(w,food(i.f)?.n||''))),L=search(q,''),H=diaryHits(w);let h='';
   if(mm.length)h+=kop('Mijn maaltijden')+`<ul class="list">${mm.map(([id,m])=>mealRow(id,m)).join('')}</ul>`;
   if(L.length)h+=kop('Producten')+`<ul class="list">${L.slice(0,V.more?40:8).map(foodRow).join('')}</ul>${L.length>8&&!V.more?'<button class="wide" style="margin-top:8px" data-a="moreFoods">Meer producten</button>':''}`;
   if(H.length)h+=kop('In je dagboek')+`<ul class="list">${H.map(({d,i,x,G})=>`<li class="row"><button class="item g" data-a="toDay" data-id="${d}"><span><b>${esc(G?i.rn:x.n)}</b><small>${cap(dname(d,{weekday:'short',day:'numeric',month:'short'}))} · ${esc(mealOf(d,i.m)?.name||(i.m==='cron'?'Cronometer':'Overig'))}${i.t?' '+i.t:''} · ${G?G.length+(G.length===1?' product':' producten'):amtText(i)}</small></span><span class="num">${f(G?G.reduce((a,z)=>a+kcalOf(z),0):kcalOf(i),0)}</span></button>${plusBtn('again',i.id,G?i.rn:x.n,`data-d="${d}"`)}</li>`).join('')}</ul>`;

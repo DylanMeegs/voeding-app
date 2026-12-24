@@ -31,7 +31,7 @@ function mergeList(b,l,r){
 }
 /* Een vaste maaltijd die het ene toestel net klaarzette en het andere al had weggehaald, blijft weg. */
 const removedRep=(i,own,other,meals)=>{
-  const id=i.r?.startsWith('v.')?i.r.split('.')[1]:null;if(!id||!other.ap?.includes(id)||other.items.some(x=>x.id===i.id))return false;
+  const id=i.id?.startsWith('v.')?i.id.split('.')[1]:null;if(!id||!other.ap?.includes(id)||other.items.some(x=>x.id===i.id))return false;
   const n=+i.id.split('.').pop(),p=meals['meals/'+id]&&portion(meals['meals/'+id])[n];return!!p&&p.f===i.f&&p.g===i.g&&i.ta===2;
 };
 function mergeDay(b,l,r,meals){
@@ -144,7 +144,7 @@ async function step({quick,choice,user}){
 const done=()=>localStorage.setItem('voeding-sent',new Date().toISOString());
 const typing=()=>/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
 /* Ververst het scherm pas als je nergens mee bezig bent. */
-function refresh(){stale=true;if($('#dlg').open||typing()||['food','label','plate'].includes(V.v))return;stale=false;render()}
+function refresh(){stale=true;if($('#dlg').open||typing()||busy()||['food','label','plate'].includes(V.v))return;stale=false;render()}
 const driveText=()=>!LINK.get()?'Je dagboek staat alleen op dit toestel.':sending?'Gelijkzetten met Google Drive…':driveErr||(ask?'Dit toestel en Google Drive verschillen. Kies eerst welke gegevens je wilt houden.':flag.d?'Je laatste wijzigingen worden zo verstuurd.':localStorage.getItem('voeding-sent')?'Gelijk met Google Drive op '+new Date(localStorage.getItem('voeding-sent')).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'. Je andere gekoppelde toestellen nemen dit over.':'Nog niet gelijkgezet.');
 const driveState=()=>{const e=$('#dstate');if(e)e.textContent=driveText()};
 function askSheet(){
