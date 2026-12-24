@@ -114,7 +114,7 @@ a{color:inherit}
 .por{border:0;margin:0;padding:0;display:grid;gap:8px}.por legend{padding:0;margin-bottom:6px;color:var(--soft);font-size:14px}.por .row input{margin:0;min-width:0}.por .row input+input{width:84px;flex:none;text-align:right}.por .row button{width:44px;padding:0;flex:none}
 .item>span:last-child{text-align:right}.item>span:first-child{text-align:left}.por{margin-top:4px}
 
-.sw{position:relative;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.sw{position:relative;isolation:isolate;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .sw>.item{position:relative;background:var(--bg);touch-action:pan-y;z-index:1}
 .sw-del,.sw-more{position:absolute;inset:0 auto 0 0;width:72px;border-radius:0;padding:0;display:grid;place-items:center;visibility:hidden}
 .sw-more{inset:0 0 0 auto;font-size:26px;line-height:1}
