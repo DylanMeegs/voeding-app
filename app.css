@@ -106,3 +106,6 @@ a{color:inherit}
 .bigw{font:700 52px/1 var(--head);margin:2px 0 8px}
 .star{width:48px;padding:0;font-size:26px;line-height:1;background:none}.star[aria-pressed=true]{color:var(--acc)}
 .plus{width:44px;padding:0;font-size:22px;line-height:1;flex:none}
+.cmp{width:100%;border-collapse:collapse;margin-top:14px}.cmp th,.cmp td{padding:8px 0 8px 8px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.cmp th:first-child{text-align:left;padding-left:0}.cmp thead th{font-size:14px;font-weight:400;color:var(--soft)}.cmp+p{margin-top:8px}
+.cmpr{padding:8px 0;gap:12px}.cmpr b{display:block;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.cmpr small{font-size:14px;color:var(--soft)}
+.tick{flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:none;border:2px solid var(--line);display:grid;place-items:center}.tick.on{background:var(--btn);color:var(--btnink);border-color:var(--btn)}

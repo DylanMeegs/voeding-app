@@ -42,7 +42,7 @@ function doPost(e) {
   }
 }
 
-/* Leest alleen gewicht, vetpercentage, inname, herstel en kracht van de laatste 120 dagen uit je health dashboard. Verandert daar niets. */
+/* Leest alleen gewicht, vetpercentage, inname, herstel en kracht van de laatste 120 dagen uit je health dashboard, en de producten die Cronometer de laatste 14 dagen doorgaf. Verandert daar niets. */
 const DAGEN = 120;
 function dashboard() {
   const tops = DriveApp.getFoldersByName(HOOFDMAP);
@@ -53,7 +53,7 @@ function dashboard() {
   return null;
 }
 function cijfers(html, stamp) {
-  const d = blok(html, 'data'), ex = blok(html, 'exdata'), s = d.series, labels = d.labels.slice(-DAGEN), o = { stamp: stamp, labels: labels, marks: (d.marks || []).map(m => m.date), lifts: [] };
+  const d = blok(html, 'data'), ex = blok(html, 'exdata'), s = d.series, labels = d.labels.slice(-DAGEN), o = { stamp: stamp, labels: labels, marks: (d.marks || []).map(m => m.date), lifts: [], cron: blok(html, 'cronometer') };
   ['weight', 'body_fat', 'kcal_in', 'readiness'].forEach(k => o[k] = (s[k] || []).slice(-DAGEN));
   (ex && ex.ex || []).forEach(e => e.v.forEach((v, n) => {
     if (v === 'Overig') return; // verschillende uitvoeringen door elkaar, dus niet te vergelijken

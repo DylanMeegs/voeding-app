@@ -269,10 +269,10 @@ async function drive(body,url=LINK.get()){
   if(!j.ok)throw Error('Google Drive gaf een fout: '+j.error);return j;
 }
 const backup=()=>{const docs={'state/cfg':S.cfg};for(const c of['foods','days','meals'])for(const[k,v]of Object.entries(S[c]))docs[c+'/'+k]=v;return JSON.stringify({app:'voeding-app',v:1,at:new Date().toISOString(),docs})};
-/* Eén regel per dag, voor je health dashboard. Zout in gram; leeg = geen gegevens. */
+/* Eén regel per dag, voor je health dashboard. Zout in gram; leeg = geen gegevens. Bij bron "cronometer" is de dag overgenomen uit Health Connect: die telt het dashboard daar al. */
 function csv(){
-  const L=STOF.filter(s=>!s.hide),rows=[['datum','volledig',...L.map(s=>s.k==='kcal'?'kcal':(s.k==='na'?'zout':s.k)+'_'+s.u.replace('µ','u'))].join(',')];
-  for(const d of Object.keys(S.days).sort()){if(d>today()||!S.days[d].items.length)continue;const t=total(S.days[d].items);rows.push([d,t.kc>=minDay()?1:0,...L.map(s=>t.cov[s.k]?+(t.v[s.k]*(s.x||1)).toFixed(3):'')].join(','))}
+  const L=STOF.filter(s=>!s.hide),rows=[['datum','bron','volledig',...L.map(s=>s.k==='kcal'?'kcal':(s.k==='na'?'zout':s.k)+'_'+s.u.replace('µ','u'))].join(',')];
+  for(const d of Object.keys(S.days).sort()){if(d>today()||!S.days[d].items.length)continue;const t=total(S.days[d].items);rows.push([d,S.days[d].src==='cron'&&S.days[d].items.every(i=>i.m==='cron')?'cronometer':'app',t.kc>=minDay()?1:0,...L.map(s=>t.cov[s.k]?+(t.v[s.k]*(s.x||1)).toFixed(3):'')].join(','))}
   return rows.join('\n')+'\n';
 }
 async function send(){
@@ -363,10 +363,11 @@ const unitOf=i=>i.u?esc(i.u.replace(/^1 /,'')):'gram';
 const kcalOf=i=>(food(i.f)?.v.kcal||0)*i.g/100;
 const fItem=(x,a,extra='')=>`<li><button class="item" data-a="${a}" data-id="${esc(x.id)}" ${extra}><span><b>${x.fav?'★ ':''}${esc(x.n)}</b><small>${[x.b&&esc(x.b),x.s&&!x.b&&x.id[0]!=='u'?esc(x.s.split(',')[0]):'',x.v.prot!=null?f(x.v.prot,0)+' g eiwit':''].filter(Boolean).join(' · ')} ${badge(x)}</small></span><span><span class="num">${f(x.v.kcal,0)}</span><small class="soft sm r">per ${x.ng?'portie':'100 g'}</small></span></button></li>`;
 const VIEW={
+cmp:()=>cmpView(),
 home(){
   const t=total(day(today()).items),c=C();
   let h=`<div class="hero"><div class="top"><h1 style="font-size:26px">Vandaag</h1><button class="bare" data-a="go" data-id="settings">Instellingen</button></div><div class="big">${f(t.v.kcal,0)}<span style="font-size:24px"> / ${f(goal('kcal'),0)} kcal</span></div><p>${left(t.v.kcal)}</p>${macros(t.v)}<div class="go"><button data-a="add">Eten toevoegen</button><button data-a="scan">Scan barcode</button></div></div>`;
-  h+=planCard();
+  h+=planCard()+cmpCard(cmpDays().find(d=>d<today())||cmpDays()[0]);
   if(!c.setup)h+=`<div class="note" style="margin-top:16px">Vul eerst je geboortedatum${weight()?'':', gewicht'} en geslacht in. Daarna rekent de app je calorieën en macro’s uit.<br><button data-a="go" data-id="settings">Invullen</button></div>`;
   else if(!LINK.get())h+=`<div class="note" style="margin-top:16px">Je dagboek staat nu alleen op dit toestel. Met Google Drive krijg je een back-up en komen je gewicht en vetpercentage vanzelf binnen.<br><button data-a="go" data-id="settings">Google Drive aanzetten</button></div>`;
   const p=period(V.period),sc=scores(p);
@@ -397,6 +398,7 @@ diary(){
     const L=o.items.filter(i=>i.m===m.id),k=L.reduce((a,i)=>a+kcalOf(i),0);
     h+=`<section class="meal"><header><h3>${esc(m.name)}</h3><span class="num">${L.length?f(k,0):''}</span><button class="bare" data-a="mealMenu" data-id="${m.id}" aria-label="Meer voor ${esc(m.name)}">⋯</button><button data-a="add" data-id="${m.id}" aria-label="Toevoegen aan ${esc(m.name)}">+</button></header>${L.length?`<ul class="list" style="margin-top:6px">${L.map((i,n)=>{if(i.r){if(L.findIndex(z=>z.r===i.r)!==n)return'';const G=L.filter(z=>z.r===i.r);return`<li><button class="item" data-a="group" data-id="${i.r}"><span><b>${esc(i.rn)}</b><small>${G.length} ${G.length===1?'product':'producten'}: ${esc(G.map(z=>food(z.f)?.n||'?').join(', ')).slice(0,90)}</small></span><span class="num">${f(G.reduce((a,z)=>a+kcalOf(z),0),0)}</span></button></li>`}const x=food(i.f);return`<li><button class="item" data-a="entry" data-id="${i.id}"><span><b>${esc(x?.n||'Verwijderd product')}</b><small>${amtText(i)}${x?.b?' · '+esc(x.b):''}</small></span><span class="num">${f(kcalOf(i),0)}</span></button></li>`}).join('')}</ul>`:''}</section>`;
   }
+  h+=cmpCard(d);
   return h+`<div class="tools" style="margin-top:28px"><button data-a="nuts" data-d="1">Alle voedingsstoffen</button><button data-a="copyDay">Dag kopiëren</button><button data-a="extra">Extra maaltijd</button>${o.items.length?'<button class="warn" data-a="clearDay">Dag leegmaken</button>':''}</div>`;
 },
 add(){
@@ -493,7 +495,7 @@ const TABS=[['home','Overzicht'],['diary','Dagboek'],['foods','Producten']];
 let leaving=false;
 function render(top){
   const y=scrollY;$('#view').innerHTML=VIEW[V.v]();
-  const main={add:V.tpl?'foods':'diary',plate:'diary',settings:'home',plan:'home',nuts:V.nd?'diary':'home',food:'foods',label:'foods'}[V.v]||V.v;
+  const main={add:V.tpl?'foods':'diary',plate:'diary',settings:'home',plan:'home',cmp:V.from==='diary'?'diary':'home',nuts:V.nd?'diary':'home',food:'foods',label:'foods'}[V.v]||V.v;
   $('#nav div').innerHTML=TABS.map(([id,l])=>`<button data-a="tabGo" data-id="${id}" ${id===main?'aria-current="page"':''}>${l}</button>`).join('');
   scrollTo(0,top?0:y);hist();
 }
@@ -617,12 +619,13 @@ const setTpl=fn=>{const m=copy(S.meals[V.tid]);fn(m);put('meals/'+V.tid,m)};
 /* ---------- Acties ---------- */
 const DO={
 tabGo:e=>go(e.id,{tpl:null,...(e.id==='diary'?{date:today()}:{})}),go:e=>go(e.id,e.id==='plate'&&!V.sh?{sh:{}}:{}),
-back(){const f=V.from;V.sh={};if(V.v==='food'&&V.after)return go('add');if(V.v==='plan')return go('home');if(V.v==='add')return V.tpl?go('foods',{tpl:null}):go('diary');if(V.v==='plate')return go('add');if(V.v==='label')return go('food');if(V.v==='nuts')return go(V.nd?'diary':'home');if(V.v==='food')return go(f==='diary'||f==='add'?f:'foods');go('home')},
+back(){const f=V.from;V.sh={};if(V.v==='food'&&V.after)return go('add');if(V.v==='plan')return go('home');if(V.v==='cmp')return go(f==='diary'?f:'home');if(V.v==='add')return V.tpl?go('foods',{tpl:null}):go('diary');if(V.v==='plate')return go('add');if(V.v==='label')return go('food');if(V.v==='nuts')return go(V.nd?'diary':'home');if(V.v==='food')return go(f==='diary'||f==='add'?f:'foods');go('home')},
 close:()=>closeSheet(),undo(){undo?.();undo=null;$('#toast').textContent=''},yes(){const y=V.yes;closeSheet(true);y();hist()},
 period(e){V.period=+e.n;render()},
 date(e){V.date=plus(V.date,+e.n);render(true)},
 pickDate:()=>sheet(`<h3>Ga naar een dag</h3><input id="pd" type="date" data-c="goDate" value="${V.date}"><button class="wide" data-a="tabGo" data-id="diary">Vandaag</button>`),
 nuts:e=>go('nuts',{nd:e.d?V.date:null}),
+cmp:e=>go('cmp',{cd:e.id}),cmpDay(e){V.cd=e.id;render(true)},cmpTick:e=>cmpTick(e.id),cmpFind:e=>go('add',{tpl:null,grp:null,date:V.cd,meal:guessMeal(),q:e.id.split(',').slice(-2).join(' ').trim(),off:null}),
 score(e){const s=scores(period(V.period)).list.find(s=>s.id===e.id),t=period(V.period);sheet(`<h3>${s.n}: ${s.v??'?'} van 100</h3><p class="soft sm">Het gemiddelde van deze stoffen. Haal je de aanbeveling, dan is een stof 100. Een stof met een grens is 100 zolang je eronder blijft.</p>${s.p.map(p=>`<div class="sc"><span>${SK[p.k].n.replace(/^waarvan v/,'V')} <span class="soft sm">${p.s==null?'':sh(p.k,t.v[p.k])+' van '+(limit(p.k)?'max. ':'')+sh(p.k,limit(p.k)||goal(p.k))}</span></span><span class="num">${p.s==null?'?':Math.round(p.s*100)}</span>${bar(p.s||0)}</div>`).join('')}${s.p.some(p=>p.s==null)?'<p class="soft sm">Bij een vraagteken is de stof van te weinig producten bekend. Die telt niet mee.</p>':''}`)},
 nut(e){const t=V.nd?avg([V.nd]):period(V.period),k=e.id,s=SK[k],d=s.d||MACRO.slice(0,3).includes(k)||k==='fat'?goal(k):null,n=t.days.length,top=contrib(k,t.items).slice(0,8);
   const rich=s.d?BASIS.filter(x=>x.t&&valOf(x,k)).map(x=>({x,a:valOf(x,k)*x.p[0][1]/100})).sort((a,b)=>b.a-a.a).slice(0,5):[];
