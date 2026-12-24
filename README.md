@@ -7,6 +7,7 @@ Voedingsdagboek voor op de telefoon, met micronutriënten, barcodescanner, score
 - `vergelijk.js`: legt je dagen naast de producten die Cronometer naar Health Connect schreef, voor het overstappen.
 - `index.html`, `app.js`, `app.css`, `stoffen.js`: de app. Je dagboek staat in IndexedDB op het toestel, nooit in deze repository.
 - `basis.json`: basisproducten met micronutriënten.
+- `sync.js`: houdt gekoppelde toestellen gelijk via de back-up in Google Drive (samenvoegen per dag en per regel).
 - `koppeling.gs`: script voor Google Apps Script dat een back-up en een dagoverzicht in je eigen Google Drive zet.
 - `sw.js`: bewaart de app offline. Draai `node bouw.cjs` na elke wijziging, anders krijgt niemand de nieuwe versie.
 

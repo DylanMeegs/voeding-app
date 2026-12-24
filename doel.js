@@ -65,22 +65,24 @@ function rate(ph,a){
   if(ph==='bulk')return a.L?.s>0?.2:.3;
   return fat!=null&&fat<=14||a.L?.s<0?-.5:-.7;
 }
-/* Macro's voor een krachtsporter: genoeg eiwit om te herstellen, genoeg vet voor je hormonen, de rest koolhydraten voor je training. */
+/* Macro's voor een krachtsporter: genoeg eiwit om te herstellen, 0,8 gram vet per kg (binnen 0,6 tot 1), de rest koolhydraten voor je training. */
 const EIWIT={cut:2.2,main:1.8,bulk:1.8};
-function split(ph,kcal,kg){const prot=Math.round(EIWIT[ph]*kg/5)*5,fat=Math.round(Math.max(.8*kg,kcal*.22/9)/5)*5;return{prot,fat,carb:Math.max(0,Math.round((kcal-prot*4-fat*9)/4))}}
+function split(ph,kcal,kg){const prot=Math.round(EIWIT[ph]*kg/5)*5,fat=Math.round(.8*kg/5)*5;return{prot,fat,carb:Math.max(0,Math.round((kcal-prot*4-fat*9)/4))}}
 /* Rekent één keer per week opnieuw, of meteen als je doel verandert. Per week schuift je onderhoud hooguit 150 kcal, zodat vocht je doel niet laat springen. */
 function plan(force){
   const c=C();if(c.phase==='self'){return}
   const kg=weight();if(!kg||!c.sex||!ageNow())return;
   const p=c.plan,t=today(),a=advice(),chosen=FASE[c.phase]?c.phase:null,due=!p||force||t>=plus(p.at,7);
   const ph=chosen||(due||p.chosen?a.ph:p.ph),sw=p&&p.ph!==ph,e=energy(p?.sw&&p.src==='data'?p.start:null);
+  /* Een plan met de oude vetregel krijgt meteen de nieuwe verdeling, met dezelfde calorieën. */
+  if(p&&p.mv!==2){c.plan={...p,mv:2,...split(p.ph,p.kcal,p.kg)};if(!due&&!sw){saveCfg();return}}
   if(!due&&!sw&&!(p.src==='formule'&&e))return;
   let tdee,src='data',err=null;
   if(e){tdee=e.kcal;err=e.err;if(p?.src==='data'&&!force)tdee=Math.min(p.tdee+150,Math.max(p.tdee-150,tdee))}
   else if(p?.src==='data'){tdee=p.tdee;err=p.err}
   else{tdee=kg*36;src='formule'}
   const r=rate(ph,a),kcal=Math.max(c.sex==='v'?1300:1700,Math.round((tdee+r*kg/100*1100)/50)*50);
-  c.plan={at:t,ph,start:sw||!p?t:p.start,sw:sw||!p&&ph!=='main'?1:p?.sw||0,rest:!chosen&&a.rest?1:0,chosen:chosen?1:0,src,tdee:Math.round(tdee),err:err&&Math.round(err),kg:+kg.toFixed(1),rate:r,was:p&&p.kcal!==kcal?p.kcal:p?.kcal===kcal?null:p?.was??null,kcal,...split(ph,kcal,kg)};
+  c.plan={at:t,mv:2,ph,start:sw||!p?t:p.start,sw:sw||!p&&ph!=='main'?1:p?.sw||0,rest:!chosen&&a.rest?1:0,chosen:chosen?1:0,src,tdee:Math.round(tdee),err:err&&Math.round(err),kg:+kg.toFixed(1),rate:r,was:p&&p.kcal!==kcal?p.kcal:p?.kcal===kcal?null:p?.was??null,kcal,...split(ph,kcal,kg)};
   c.setup=true;saveCfg();
 }
 const planOn=()=>C().phase!=='self'&&!!C().plan;
@@ -118,7 +120,7 @@ const planView=()=>{
   h+=`<h2>Waar wil je op sturen?</h2><div class="chips" style="flex-wrap:wrap" role="group" aria-label="Doel">${[['auto','Volg het advies'],['cut','Cutten'],['main','Onderhouden'],['bulk','Bulken'],['self','Zelf invullen']].map(([k,l])=>`<button data-a="phase" data-id="${k}" aria-pressed="${(c.phase||'auto')===k}">${l}</button>`).join('')}</div>`;
   if(self)return h+'<p style="margin-top:12px">Je calorieën en macro’s vul je zelf in bij Instellingen.</p><button class="wide" style="margin-top:12px" data-a="go" data-id="settings">Naar Instellingen</button>';
   h+=`<h2>${f(p.kcal,0)} kcal per dag</h2><p>${uitleg(p)}${p.was?` Vorige keer was je doel ${f(p.was,0)} kcal.`:''}</p>
-  <ul class="list" style="margin-top:10px">${[['prot','Eiwit',4,`${f(p.prot/p.kg,1)} gram per kg. Genoeg voor herstel${p.ph==='cut'?', en extra om spieren te houden tijdens het cutten':', meer levert weinig op'}.`],['fat','Vet',9,`${f(p.fat/p.kg,1)} gram per kg. Genoeg voor je hormonen, zonder calorieën te verspillen.`],['carb','Koolhydraten',4,`${f(p.carb/p.kg,1)} gram per kg. Alles wat overblijft, als brandstof voor je training.`]].map(([k,n,q,x])=>`<li class="row" style="padding:10px 0"><span class="g"><b>${n}</b><br><span class="soft sm">${x}</span></span><span class="r"><b class="num">${f(p[k],0)} g</b><br><span class="soft sm">${f(p[k]*q/p.kcal*100,0)}%</span></span></li>`).join('')}</ul>
+  <ul class="list" style="margin-top:10px">${[['prot','Eiwit',4,`${f(p.prot/p.kg,1)} gram per kg. Genoeg voor herstel${p.ph==='cut'?', en extra om spieren te houden tijdens het cutten':', meer levert weinig op'}.`],['fat','Vet',9,`${f(p.fat/p.kg,1)} gram per kg. Sporters houden meestal 0,6 tot 1 aan. Zo blijft er meer over voor koolhydraten.`],['carb','Koolhydraten',4,`${f(p.carb/p.kg,1)} gram per kg. Alles wat overblijft, als brandstof voor je training.`]].map(([k,n,q,x])=>`<li class="row" style="padding:10px 0"><span class="g"><b>${n}</b><br><span class="soft sm">${x}</span></span><span class="r"><b class="num">${f(p[k],0)} g</b><br><span class="soft sm">${f(p[k]*q/p.kcal*100,0)}%</span></span></li>`).join('')}</ul>
   <p style="margin-top:12px">${p.ph==='bulk'?`Je bulkt door tot je weegschaal ongeveer ${f(GRENS.bulkTot+a.off,0)}% vet aangeeft.`:p.ph==='cut'?`Je cut door tot ongeveer ${f(GRENS.cutTot+a.off,0)}% vet, met na 12 weken twee weken onderhoud.`:'Elke week kijk ik of een andere richting beter past.'} De app rekent elke week opnieuw. De volgende keer is ${dname(plus(p.at,7),{weekday:'long',day:'numeric',month:'long'}).toLowerCase()}.</p>
   <button class="wide" style="margin-top:12px" data-a="replan">Nu opnieuw berekenen</button>
   <p class="soft sm" style="margin-top:16px">${HEALTH?`Cijfers uit je health dashboard tot en met ${stamp()}.`:'Nog geen cijfers uit je health dashboard.'} ${esc(healthErr)} Tempo, eiwit en vet volgen de adviezen voor krachtsporters van <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6680710/" target="_blank" rel="noopener">Iraki e.a. (2019)</a> en <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4033492/" target="_blank" rel="noopener">Helms e.a. (2014)</a>. De vetgrenzen zijn een eigen keuze. Een weegschaal meet je vetpercentage niet precies. Dit is geen medisch advies.</p>`;

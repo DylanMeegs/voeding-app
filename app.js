@@ -27,9 +27,7 @@ const DEF={kcal:2500,meals:[{id:'m1',name:'Ontbijt'},{id:'m2',name:'Lunch'},{id:
 const C=()=>S.cfg;
 let useIdx=null;
 function put(path,v){
-  const[c,id]=path.split('/');
-  if(c==='state')S.cfg=v;else if(v===null)delete S[c][id];else S[c][id]=v;
-  if(c==='days')useIdx=null;
+  puts++;setDoc(path,v);tell(path,v);
   tx('readwrite',o=>v===null?o.delete(path):o.put(copy(v),path)).catch(()=>toast('Opslaan lukte niet. Is het toestel vol?'));
   dirty();
 }
@@ -258,31 +256,13 @@ async function shrink(file,max){
   const b=await createImageBitmap(file,{imageOrientation:'from-image'}),r=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');
   c.width=Math.round(b.width*r);c.height=Math.round(b.height*r);c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();return c.toDataURL('image/jpeg',.85);
 }
-/* ---------- Google Drive ---------- */
-const LINK={get:()=>localStorage.getItem('voeding-drive')||'',set:v=>v?localStorage.setItem('voeding-drive',v):localStorage.removeItem('voeding-drive')};
-const flag={get d(){return localStorage.getItem('voeding-dirty')==='1'},set d(v){localStorage.setItem('voeding-dirty',v?'1':'0')}};
-let timer=0,sending=false,driveErr='';
-function dirty(){flag.d=true;clearTimeout(timer);if(LINK.get())timer=setTimeout(send,5000)}
-async function drive(body,url=LINK.get()){
-  let r,j;try{r=await fetch(url,{method:'POST',body:JSON.stringify(body),credentials:'omit',signal:AbortSignal.timeout(90000)})}catch{throw Error('Geen verbinding met Google Drive. De app probeert het later opnieuw.')}
-  try{j=await r.json()}catch{throw Error('De koppeling geeft geen goed antwoord. Controleer of bij Wie heeft toegang "Iedereen" staat.')}
-  if(!j.ok)throw Error('Google Drive gaf een fout: '+j.error);return j;
-}
-const backup=()=>{const docs={'state/cfg':S.cfg};for(const c of['foods','days','meals'])for(const[k,v]of Object.entries(S[c]))docs[c+'/'+k]=v;return JSON.stringify({app:'voeding-app',v:1,at:new Date().toISOString(),docs})};
+/* ---------- Google Drive (zie ook sync.js) ---------- */
 /* Eén regel per dag, voor je health dashboard. Zout in gram; leeg = geen gegevens. Bij bron "cronometer" is de dag overgenomen uit Health Connect: die telt het dashboard daar al. Momenten: zie moments(). */
 function csv(){
   const L=STOF.filter(s=>!s.hide),rows=[['datum','bron','momenten','volledig',...L.map(s=>s.k==='kcal'?'kcal':(s.k==='na'?'zout':s.k)+'_'+s.u.replace('µ','u'))].join(',')];
   for(const d of Object.keys(S.days).sort()){if(d>today()||!S.days[d].items.length)continue;const t=total(S.days[d].items);rows.push([d,S.days[d].src==='cron'&&S.days[d].items.every(i=>i.m==='cron')?'cronometer':'app',S.days[d].src==='cron'?'':'"'+JSON.stringify(moments(d)).replace(/"/g,'""')+'"',t.kc>=minDay()?1:0,...L.map(s=>t.cov[s.k]?+(t.v[s.k]*(s.x||1)).toFixed(3):'')].join(','))}
   return rows.join('\n')+'\n';
 }
-async function send(){
-  if(!LINK.get()||sending||!flag.d)return;sending=true;flag.d=false;driveState();
-  try{await drive({action:'save',backup:backup(),csv:csv()});driveErr='';localStorage.setItem('voeding-sent',new Date().toISOString())}
-  catch(e){driveErr=e.message;flag.d=true;clearTimeout(timer);timer=setTimeout(send,120000)}
-  sending=false;driveState();
-}
-const driveText=()=>sending?'Back-up naar Google Drive sturen…':driveErr||(!LINK.get()?'Je dagboek staat alleen op dit toestel.':flag.d?'Je laatste wijzigingen worden zo verstuurd.':localStorage.getItem('voeding-sent')?'Back-up gemaakt op '+new Date(localStorage.getItem('voeding-sent')).toLocaleString('nl-NL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'.':'Nog geen back-up gemaakt.');
-const driveState=()=>{const e=$('#dstate');if(e)e.textContent=driveText()};
 /* Voegt dagen uit Cronometer toe zonder iets te overschrijven wat je zelf hebt ingevuld. */
 async function addHistory(text){
   let o;try{o=JSON.parse(text)}catch{}
@@ -335,17 +315,17 @@ const slot=id=>C().meals.some(m=>m.id===id&&!m.off)?id:C().meals.find(m=>!m.off)
 function applyRep(d){
   const L=Object.entries(S.meals).filter(([id,m])=>repOn(m,d)&&!(day(d).ap||[]).includes(id));if(!L.length)return 0;
   const o=copy(day(d));o.ap??=[];
-  for(const[id,m]of L){o.ap.push(id);const r=uid();for(const i of portion(m)){const n={...i,id:uid(),m:slot(m.rep.meal),r,rn:m.name},t=isIntra(mealOf(d,n.m))?'':m.rep.t||usualT(n.m);setT(n,t,2);o.items.push(n)}}
+  for(const[id,m]of L){o.ap.push(id);const r='v.'+id+'.'+d;let k=0;for(const i of portion(m)){const n={...i,id:r+'.'+k++,m:slot(m.rep.meal),r,rn:m.name},t=isIntra(mealOf(d,n.m))?'':m.rep.t||usualT(n.m);setT(n,t,2);o.items.push(n)}}
   saveDay(d,o);return L.length;
 }
 /* Eén portie van een maaltijd of recept. */
 const portion=m=>{const n=m.por>0?m.por:1;return m.items.map(i=>({...i,g:+(i.g/n).toFixed(2),...(i.u?{q:+(i.q/n).toFixed(3)}:{})}))};
 let lastDay='';
-function roll(){
-  const t=today();if(lastDay===t)return;
+function roll(again){
+  const t=today();if(lastDay===t&&!again)return;if(S.days[t]&&localStorage.getItem('voeding-csvdag')!==t){force=true;dirty()}
   const from=Object.values(S.meals).filter(m=>m.rep?.on).map(m=>m.rep.from).sort()[0];
   if(from)for(let d=[from,plus(t,-60)].sort().pop();d<=t;d=plus(d,1))applyRep(d);
-  if(lastDay&&V.date===lastDay)V.date=t;const ch=lastDay;lastDay=t;plan();if(ch)render();
+  if(lastDay&&V.date===lastDay)V.date=t;const ch=lastDay;lastDay=t;plan();if(ch&&ch!==t)render();
 }
 /* ---------- Schermen ---------- */
 const V={v:'home',date:today(),period:7,q:'',meal:'',tab:'meals'};
@@ -370,6 +350,7 @@ home(){
   h+=planCard()+cmpCard(cmpDays().find(d=>d<today())||cmpDays()[0]);
   if(!c.setup)h+=`<div class="note" style="margin-top:16px">Vul eerst je geboortedatum${weight()?'':', gewicht'} en geslacht in. Daarna rekent de app je calorieën en macro’s uit.<br><button data-a="go" data-id="settings">Invullen</button></div>`;
   else if(!LINK.get())h+=`<div class="note" style="margin-top:16px">Je dagboek staat nu alleen op dit toestel. Met Google Drive krijg je een back-up en komen je gewicht en vetpercentage vanzelf binnen.<br><button data-a="go" data-id="settings">Google Drive aanzetten</button></div>`;
+  if(ask)h+=`<div class="note" style="margin-top:16px">Dit toestel en Google Drive verschillen. Kies welke gegevens je wilt houden, dan blijven je toestellen daarna vanzelf gelijk.<br><button data-a="sendNow">Kiezen</button></div>`;
   if(LINK.get()&&localStorage.getItem('voeding-oud')==='1')h+=`<div class="note" style="margin-top:16px">Je script in Drive is nog de oude versie. Met de nieuwe zie je hier ook wat er in Cronometer staat.<br><button data-a="newScript">Script bijwerken</button></div>`;
   const p=period(V.period),sc=scores(p);
   h+=`<h2>Hoe goed eet je?</h2><div class="chips" role="group" aria-label="Periode">${[[1,'Vandaag'],[7,'7 dagen'],[30,'30 dagen'],[90,'90 dagen']].map(([n,l])=>`<button data-a="period" data-n="${n}" aria-pressed="${V.period===n}">${l}</button>`).join('')}</div>`;
@@ -456,7 +437,7 @@ settings(){
   ${NEVO.length?'':'<ol class="steps"><li>Vraag het bestand aan bij <a href="https://www.rivm.nl/en/dutch-food-composition-database/nevo-online-request-dataset" target="_blank" rel="noopener">het RIVM</a> en ga akkoord met de voorwaarden.</li><li>Kies het gedownloade bestand hieronder. Zip en csv werken allebei.</li></ol>'}
   <label class="file" style="display:grid">${NEVO.length?'Nieuwer bestand laden':'NEVO-bestand kiezen'}<input type="file" data-c="nevo" accept=".csv,.zip,.txt,text/csv,application/zip"></label><p id="nmsg" class="sm" role="status"></p>
   <h2>Google Drive en back-up</h2><p id="dstate">${esc(driveText())}</p>
-  ${LINK.get()?'<div class="tools"><button data-a="sendNow">Nu versturen</button><button data-a="unlink">Ontkoppelen</button></div>':`<details><summary>Koppelen met je Google Drive</summary><ol class="steps"><li>Open op je computer <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">een nieuw Google Script</a>.</li><li>Haal de code die er staat weg, plak de code van de knop hieronder en sla op. Staat er al een oude versie van deze koppeling, vervang dan daar de code.</li><li>Kies bovenaan de functie toestemming, klik op Uitvoeren en geef toestemming.</li><li>Klik op Implementeren, Nieuwe implementatie, type Web-app. Uitvoeren als: ik. Wie heeft toegang: Iedereen.</li><li>Kopieer de link die eindigt op /exec en plak hem hier. Houd hem geheim.</li></ol><button class="wide" style="margin-top:12px" data-a="copyCode">Code kopiëren</button><label style="margin-top:12px">Link van de web-app<input id="lurl" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label><p id="lmsg" class="sm" role="status"></p><button class="pri wide" data-a="link">Koppelen</button></details>`}
+  ${LINK.get()?'<div class="tools"><button data-a="sendNow">Nu gelijkzetten</button><button data-a="unlink">Ontkoppelen</button><button data-a="undoChoice">Vorige stand</button></div>':`<details><summary>Koppelen met je Google Drive</summary><ol class="steps"><li>Open op je computer <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">een nieuw Google Script</a>.</li><li>Haal de code die er staat weg, plak de code van de knop hieronder en sla op. Staat er al een oude versie van deze koppeling, vervang dan daar de code.</li><li>Kies bovenaan de functie toestemming, klik op Uitvoeren en geef toestemming.</li><li>Klik op Implementeren, Nieuwe implementatie, type Web-app. Uitvoeren als: ik. Wie heeft toegang: Iedereen.</li><li>Kopieer de link die eindigt op /exec en plak hem hier. Houd hem geheim.</li></ol><button class="wide" style="margin-top:12px" data-a="copyCode">Code kopiëren</button><label style="margin-top:12px">Link van de web-app<input id="lurl" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label><p id="lmsg" class="sm" role="status"></p><button class="pri wide" data-a="link">Koppelen</button></details>`}
   <div class="tools"><button data-a="saveFile">Bewaar als bestand</button><label class="file">Bestand terugzetten<input type="file" data-c="openFile" accept=".json,application/json"></label></div>
   <h2>Historie uit Cronometer</h2><p>${Object.values(S.days).some(d=>d.src==='cron')?`Er staan ${Object.values(S.days).filter(d=>d.src==='cron').length} dagen uit Cronometer in je dagboek.`:'Kies het bestand cronometer-historie.json dat Claude voor je maakte.'} Dagen die je in deze app hebt ingevuld, blijven zoals ze zijn.</p><label class="file" style="display:grid">Historie toevoegen<input type="file" data-c="hist" accept=".json,application/json"></label><p id="hmsg" class="sm" role="status"></p>
   <p class="soft sm">Productgegevens: Open Food Facts (ODbL), USDA SR28 en, als je die laadt, NEVO-online van het RIVM. Aanbevelingen: Voedingscentrum, mei 2025.</p></div>`;
@@ -712,13 +693,13 @@ async link(e,b){
   const url=$('#lurl').value.trim(),say=t=>{const m=$('#lmsg');if(m)m.textContent=t};
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))return say('Plak de hele link. Hij begint met https://script.google.com/macros/s/ en eindigt op /exec.');
   b.disabled=true;say('Koppelen…');
-  try{const r=await drive({action:'load'},url);LINK.set(url);if(r.backup){V.rb=r.backup;const n=Object.keys(JSON.parse(r.backup).docs).filter(k=>k.startsWith('days/')).length;return sheet(`<h3>Er staat al een back-up in Drive</h3><p>Daarin staan ${n} dagen. Op dit toestel staan er ${Object.keys(S.days).length}.</p><button class="pri wide" data-a="useRemote">Back-up terugzetten</button><button class="wide" data-a="useLocal">Houd wat op dit toestel staat</button>`)}flag.d=true;render();send();syncHealth(true)}
+  try{await drive({action:'load'},url);LINK.set(url);await resetSync();await sync({user:true});if(!ask&&!$('#dlg').open)render();syncHealth(true)}
   catch(x){b.disabled=false;say(x.message)}
 },
-async useRemote(){try{await restore(V.rb);syncHealth(true);closeSheet(true);render();toast('Back-up teruggezet')}catch(e){toast(e.message)}},
-useLocal(){closeSheet(true);flag.d=true;render();send();syncHealth(true)},
-sendNow(){flag.d=true;send();syncHealth(true)},
-unlink:()=>confirmBox('Ontkoppelen van Google Drive?','Ontkoppelen',()=>{LINK.set('');driveErr='';render()},'Je dagboek blijft op dit toestel en in Drive staan. Er komen geen nieuwe back-ups meer bij.'),
+async syncPick(e){closeSheet(true);await sync({choice:e.id});render();toast(driveErr||'Je toestel is gelijk met Google Drive')},
+undoChoice:()=>confirmBox('Vorige stand terugzetten?','Terugzetten',()=>undoChoice(),'Je gaat terug naar de gegevens die bij je laatste keuze zijn vervangen. Dit geldt daarna op al je toestellen.'),
+sendNow(){force=true;sync({user:true});syncHealth(true)},
+unlink:()=>confirmBox('Ontkoppelen van Google Drive?','Ontkoppelen',()=>{LINK.set('');driveErr='';resetSync();render()},'Je dagboek blijft op dit toestel en in Drive staan. Er komen geen nieuwe back-ups meer bij.'),
 saveFile(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backup()],{type:'application/json'}));a.download='voeding-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9e3)}
 };
 const fetchData=async u=>{const b=atob(u.split(',')[1]),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new Blob([a],{type:'image/jpeg'})};
@@ -762,19 +743,22 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='desc'){const b=$('[data-a=ask],[data-a=share]');V.desc=t.value;if(b)b.disabled=!(V.desc.trim()||V.sh.p1)}
   if(t.dataset.c==='fld')V.d[t.dataset.k]=t.value});
 document.addEventListener('submit',e=>{e.preventDefault();SUBMIT[e.target.dataset.s]?.()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(flag.d)send()}else{roll();if(flag.d)send();syncHealth()}});
-addEventListener('online',()=>send());setInterval(roll,60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(flag.d)sync({quick:true})}else{reload().then(()=>{roll();sync();syncHealth()})}});
+addEventListener('online',()=>sync());setInterval(()=>roll(),60000);
+function normCfg(v){const c={...copy(DEF),...copy(v)};if(!c.mi){c.mi=1;if(!c.meals.some(isIntra))c.meals.push({id:'mi',name:'Tijdens training',intra:1})}return c}
+/* Een ander tabblad kan intussen iets hebben gewijzigd. */
+let puts=0;
+async function reload(){if($('#dlg').open||typing())return;const n=puts,d=await allDocs();if(n!==puts)return;const now=docsOf(),o=Object.fromEntries(Object.entries(d).filter(([k])=>goodKey(k)));let ch=false;for(const k of new Set([...Object.keys(now),...Object.keys(o)]))if(k!=='state/cfg'&&!same(now[k],o[k])){setDoc(k,o[k]??null);ch=true}if(o['state/cfg']&&!same(o['state/cfg'],now['state/cfg']))S.cfg=normCfg(o['state/cfg']);if(ch)refresh()}
 /* ---------- Start ---------- */
 async function load(){
-  const d=await allDocs();S.foods={};S.days={};S.meals={};S.cfg={...copy(DEF),...(d['state/cfg']||{})};NEVO=d['big/nevo']||[];HEALTH=d['big/health']||null;
+  const d=await allDocs();S.foods={};S.days={};S.meals={};S.cfg=normCfg(d['state/cfg']||{});NEVO=d['big/nevo']||[];HEALTH=d['big/health']||null;
   for(const[k,v]of Object.entries(d)){const[c,...r]=k.split('/');if(c==='foods'||c==='days'||c==='meals')S[c][r.join('/')]=v}
-  if(!S.cfg.mi){S.cfg.mi=1;if(!S.cfg.meals.some(isIntra))S.cfg.meals.push({id:'mi',name:'Tijdens training',intra:1})}
   useIdx=null;
 }
 (async()=>{
   V.sh={};V.desc='';
   try{BASIS=await(await fetch('basis.json')).json();await load()}catch(e){$('#view').innerHTML='<p style="padding-top:24px">De app kan niet starten: '+esc(e.message||e)+'. Sluit hem en open hem opnieuw.</p>';return}
   if(history.state?.away)history.replaceState(null,'');
-  roll();render(true);navigator.storage?.persist?.().catch(()=>{});if(localStorage.getItem('voeding-csv')!=='3'){localStorage.setItem('voeding-csv','3');if(Object.keys(S.days).length)flag.d=true}if(flag.d)send();syncHealth();
+  roll();render(true);navigator.storage?.persist?.().catch(()=>{});if(localStorage.getItem('voeding-csv')!=='3'){localStorage.setItem('voeding-csv','3');force=true}await loadSY();sync();syncHealth();
 })();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
