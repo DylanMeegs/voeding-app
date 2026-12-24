@@ -109,3 +109,7 @@ a{color:inherit}
 .cmp{width:100%;border-collapse:collapse;margin-top:14px}.cmp th,.cmp td{padding:8px 0 8px 8px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.cmp th:first-child{text-align:left;padding-left:0}.cmp thead th{font-size:14px;font-weight:400;color:var(--soft)}.cmp+p{margin-top:8px}
 .cmpr{padding:8px 0;gap:12px}.cmpr b{display:block;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.cmpr small{font-size:14px;color:var(--soft)}
 .tick{flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:none;border:2px solid var(--line);display:grid;place-items:center}.tick.on{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+.two>.full{grid-column:1/-1}
+.meal header .time{width:auto;padding:0 8px;font:600 15px/1 var(--body,inherit);background:none;color:var(--soft);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.por{border:0;margin:0;padding:0;display:grid;gap:8px}.por legend{padding:0;margin-bottom:6px;color:var(--soft);font-size:14px}.por .row input{margin:0;min-width:0}.por .row input+input{width:84px;flex:none;text-align:right}.por .row button{width:44px;padding:0;flex:none}
+.item>span:last-child{text-align:right}.item>span:first-child{text-align:left}.por{margin-top:4px}
