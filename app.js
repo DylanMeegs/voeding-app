@@ -490,9 +490,10 @@ addEventListener('popstate',()=>{if(leaving){leaving=false;return}if($('#dlg').o
 function go(v,o={}){V.more=false;if(!['add','food','label','plate'].includes(v)||V.v!=='add'&&v==='add'&&!['food','label','plate'].includes(V.v))V.tm=null;if(!['add','food','label','plate'].includes(v))V.grp=null;$('#toast').textContent='';if(!['label','plate','food'].includes(v))V.sh={};V.from=V.v;Object.assign(V,o,{v});V.err='';closeSheet(true);render(true)}
 let stopCam=null;
 /* Laat de AI de ontbrekende stoffen van een product schatten. Geeft het aantal ingevulde waarden terug. */
-async function aiFill(d){
+async function aiFill(d,pre){
   const known=Object.fromEntries(Object.entries(d.v).filter(([k])=>!d.e?.[k])),o=await askAi('micro',[],`Product: ${d.n}${d.b?' van '+d.b:''}\nIngrediënten: ${d.ing||'onbekend'}\nBekend per ${d.ng?'portie':'100 gram'}: ${JSON.stringify(known)}`);
-  return fill(d,{...clean(o.waarden),fat:null},who()+': '+o.toelichting,true);
+  const w=clean(o.waarden);pre?.(w);
+  return fill(d,{...w,fat:null},who()+': '+o.toelichting,true);
 }
 function sheet(h,first){const d=$('#dlg');$('#sheet').innerHTML=h;if(!d.open)d.showModal();d.scrollTop=0;hist();if(first)setTimeout(()=>{const e=$(first);e?.focus();e?.select?.()},50)}
 function closeSheet(quiet){stopCam?.();stopCam=null;if($('#dlg').open)$('#dlg').close();if(!quiet)hist()}
