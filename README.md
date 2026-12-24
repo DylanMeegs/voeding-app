@@ -11,6 +11,7 @@ Voedingsdagboek voor op de telefoon, met micronutriënten, barcodescanner, score
 - `gebaren.js`: slepen, swipen en het menu per regel in het dagboek.
 - `rapport.js`: dagrapport.
 - Balkjes: groen, oranje, rood en grijs, zie `toneNut` in `app.js`.
+- `rest.js`: ideeën voor de calorieën die vandaag over zijn.
 - `micros.js`: producten waarvan vitamines en mineralen ontbreken, en ze aanvullen.
 - `koppeling.gs`: script voor Google Apps Script dat een back-up en een dagoverzicht in je eigen Google Drive zet.
 - `sw.js`: bewaart de app offline. Draai `node bouw.cjs` na elke wijziging, anders krijgt niemand de nieuwe versie.

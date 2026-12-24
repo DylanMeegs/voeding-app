@@ -36,6 +36,7 @@ function reportView(){
   if(u&&!part){const dk=t.v.kcal-u.v.kcal,dp=t.v.prot-u.v.prot,w=(n,e)=>Math.abs(n)<1?`evenveel ${e}`:`${f(Math.abs(n),0)} ${e} ${n>0?'meer':'minder'}`;h+=`<p class="soft sm" style="margin-top:12px">Vergeleken met je ${u.days.length} volledige dagen ervoor: ${w(dk,'kcal')} en ${w(dp,'g eiwit')}.</p>`}
   const ul=(n,L)=>L.length?`<h2>${n}</h2><div class="tip"><ul style="margin:0">${L.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:'';
   h+=ul(part?'Wat gaat goed':'Wat ging goed',good)+ul(part?'Let hierop':'Wat kon beter',less);
+  if(open)h+=restCard();
   h+=dayMoments(d,t.kc);
   const top=contrib('kcal',t.items).slice(0,5);
   h+=`<h2>Meeste calorieën uit</h2><ul class="list">${top.map(c=>`<li class="row" style="padding:8px 0"><span class="g">${esc(c.x.n)}</span><span>${f(c.a,0)} kcal · ${f(c.r*100,0)}%</span></li>`).join('')}</ul>`;
