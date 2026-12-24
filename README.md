@@ -2,6 +2,7 @@
 
 Voedingsdagboek voor op de telefoon, met micronutriënten, barcodescanner, scores en tips. Werkt als installeerbare web-app via Chrome.
 
+- `doel.js`: advies voor cutten, onderhouden of bulken, met calorieën en macro’s.
 - `index.html`, `app.js`, `app.css`, `stoffen.js`: de app. Je dagboek staat in IndexedDB op het toestel, nooit in deze repository.
 - `basis.json`: basisproducten met micronutriënten.
 - `koppeling.gs`: script voor Google Apps Script dat een back-up en een dagoverzicht in je eigen Google Drive zet.

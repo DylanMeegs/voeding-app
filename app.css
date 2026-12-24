@@ -102,3 +102,7 @@ dialog{border:0;border-radius:14px 14px 0 0;width:100%;max-width:720px;max-heigh
 dialog::backdrop{background:#000a}
 #sheet>*+*{margin-top:12px}
 a{color:inherit}
+.adv{display:grid;gap:2px;width:100%;text-align:left;margin-top:16px;padding:14px;font-weight:400}.adv b{font:700 24px/1.1 var(--head)}.adv small{color:var(--soft)}
+.bigw{font:700 52px/1 var(--head);margin:2px 0 8px}
+.star{width:48px;padding:0;font-size:26px;line-height:1;background:none}.star[aria-pressed=true]{color:var(--acc)}
+.plus{width:44px;padding:0;font-size:22px;line-height:1;flex:none}

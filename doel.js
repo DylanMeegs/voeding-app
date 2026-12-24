@@ -1,0 +1,126 @@
+'use strict';
+/* ---------- Gewicht, vet en kracht uit je health dashboard ----------
+   Het script in Drive (koppeling.gs) haalt deze reeksen uit dashboard.html. Ze blijven op het toestel en gaan niet mee in de back-up. */
+let HEALTH=null;
+const setHealth=h=>{if(!h?.labels?.length||HEALTH&&(HEALTH.stamp||0)>(h.stamp||0))return false;HEALTH=h;tx('readwrite',o=>o.put(h,'big/health')).catch(()=>{});return true};
+const serie=k=>HEALTH?HEALTH.labels.map((d,i)=>[d,HEALTH[k]?.[i]??null]):[];
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const median=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(s[(n-1)>>1]+s[n>>1])/2:null};
+const nday=d=>Math.round(dt(d)/864e5);
+/* Gemiddelde van de laatste metingen, als die niet te oud zijn. */
+const recent=(k,n)=>{const L=serie(k).filter(([d,v])=>v!=null&&d>plus(today(),-n-14)).slice(-n);return L.length>=3?mean(L.map(x=>x[1])):null};
+const weight=()=>recent('weight',7)??C().kg??null;
+const fatPct=()=>recent('body_fat',14)??C().bf??null;
+const ageNow=()=>{const b=C().dob;if(!b)return C().age||null;const t=today();return+t.slice(0,4)-+b.slice(0,4)-(t.slice(5)<b.slice(5)?1:0)};
+/* Rechte lijn door punten [x,y]: helling per dag en de onzekerheid daarvan. */
+function trend(p,noise=0){
+  const n=p.length;if(n<4)return null;const mx=mean(p.map(a=>a[0])),my=mean(p.map(a=>a[1])),q=p.reduce((s,a)=>s+(a[0]-mx)**2,0);if(!q)return null;
+  const b=p.reduce((s,a)=>s+(a[0]-mx)*(a[1]-my),0)/q,r=p.reduce((s,a)=>s+(a[1]-my-b*(a[0]-mx))**2,0)/(n-2);
+  return{b,se:Math.sqrt((r+noise**2)/q),n,span:Math.max(...p.map(a=>a[0]))-Math.min(...p.map(a=>a[0]))};
+}
+/* Inname per dag. Voor dagen uit Cronometer geldt het getal van het health dashboard, dat onvolledige dagen (uit eten) aanvult.
+   Voor dagen in deze app geldt wat je invulde; een dag die ver onder je normale inname ligt, telt niet mee. */
+function intake(from){
+  const H=Object.fromEntries(serie('kcal_in').filter(x=>x[1]!=null)),L=[];
+  for(let d=from;d<today();d=plus(d,1)){const o=S.days[d],own=o?.items.length&&o.src!=='cron',v=own?total(o.items).kc:H[d]??(o?.items.length?total(o.items).kc:null);if(v)L.push({d,v,ok:!own&&H[d]!=null})}
+  const m=median(L.map(x=>x.v));return L.filter(x=>x.ok||x.v>=m*.65);
+}
+/* Onderhoud = wat je at min wat je gewicht liet zien (7.700 kcal per kg). */
+function energy(start){
+  const marks=(HEALTH?.marks||[]).filter(d=>d<=today()),from=[plus(today(),-28),marks.at(-1)||'',start?plus(start,5):''].sort().pop();
+  const w=serie('weight').filter(([d,v])=>v!=null&&d>=from),t=trend(w.map(([d,v])=>[nday(d),v])),I=intake(from);
+  if(!t||t.n<8||t.span<13||I.length<10)return null;
+  const v=I.map(x=>x.v),m=mean(v),sd=Math.sqrt(mean(v.map(x=>(x-m)**2)));
+  return{kcal:m-t.b*7700,err:Math.hypot(t.se*7700,sd/Math.sqrt(v.length)),intake:m,n:v.length,week:t.b*7};
+}
+/* Kracht: geschat maximum per oefening en uitvoering over 12 weken, in procent per maand. */
+function lifts(){
+  const from=plus(today(),-84),L=[];
+  for(const[n,v,p]of HEALTH?.lifts||[]){const q=p.filter(x=>x[0]>=from).map(x=>[nday(x[0]),Math.log(x[1])]),t=trend(q,.02);if(!t||t.span<21)continue;const b=t.b*3000,se=t.se*3000;L.push({n,v,b,s:b>Math.max(.5,se)?1:b<-Math.max(.5,se)?-1:0})}
+  if(L.length<4)return null;
+  const up=L.filter(x=>x.s>0).length,down=L.filter(x=>x.s<0).length,r=(up-down)/L.length;
+  return{L,n:L.length,up,down,s:r>=.2?1:r<=-.2?-1:0};
+}
+/* ---------- Advies: cutten, onderhouden of bulken ----------
+   Vetgrenzen voor mannen; voor vrouwen liggen ze 8 punten hoger. Een fase loopt door tot zijn eigen grens, zodat het advies niet heen en weer springt. */
+const FASE={cut:'cutten',main:'onderhouden',bulk:'bulken'};
+const GRENS={cutTot:12,bulkVan:14.5,bulkTot:17};
+function decide(fat,cur,weeks,lift,ready){
+  if(fat==null)return'main';
+  if(cur==='cut'){if(fat<=GRENS.cutTot)return'bulk';if(weeks>=12||lift?.s<0&&ready!=null&&ready<45)return'main';return'cut'}
+  if(cur==='bulk')return fat>=GRENS.bulkTot?'cut':'bulk';
+  if(fat<=GRENS.bulkVan)return'bulk';if(fat>=GRENS.bulkTot)return'cut';
+  return lift?.s>0?'main':'cut';
+}
+function advice(){
+  const c=C(),off=c.sex==='v'?8:0,raw=fatPct(),fat=raw==null?null:raw-off,p=c.plan,weeks=p?(nday(today())-nday(p.start))/7:0,L=lifts(),ready=recent('readiness',14);
+  const cur=p?.rest&&weeks<2?null:p?.ph==='main'?null:p?.ph;
+  let ph=decide(fat,cur,weeks,L,ready);if(p?.rest&&weeks<2&&c.phase!=='main')ph='main';
+  const robust=fat!=null&&[-3,3].every(s=>decide(fat+s,cur,weeks,L,ready)===ph);
+  return{ph,fat:raw,off,L,ready,weeks,robust,rest:ph==='main'&&(p?.ph==='cut'||!!p?.rest)};
+}
+/* Tempo in procent van je gewicht per week. */
+function rate(ph,a){
+  if(ph==='main')return 0;const fat=a.fat==null?null:a.fat-a.off;
+  if(ph==='bulk')return a.L?.s>0?.2:.3;
+  return fat!=null&&fat<=14||a.L?.s<0?-.5:-.7;
+}
+/* Macro's voor een krachtsporter: genoeg eiwit om te herstellen, genoeg vet voor je hormonen, de rest koolhydraten voor je training. */
+const EIWIT={cut:2.2,main:1.8,bulk:1.8};
+function split(ph,kcal,kg){const prot=Math.round(EIWIT[ph]*kg/5)*5,fat=Math.round(Math.max(.8*kg,kcal*.22/9)/5)*5;return{prot,fat,carb:Math.max(0,Math.round((kcal-prot*4-fat*9)/4))}}
+/* Rekent één keer per week opnieuw, of meteen als je doel verandert. Per week schuift je onderhoud hooguit 150 kcal, zodat vocht je doel niet laat springen. */
+function plan(force){
+  const c=C();if(c.phase==='self'){return}
+  const kg=weight();if(!kg||!c.sex||!ageNow())return;
+  const p=c.plan,t=today(),a=advice(),chosen=FASE[c.phase]?c.phase:null,due=!p||force||t>=plus(p.at,7);
+  const ph=chosen||(due||p.chosen?a.ph:p.ph),sw=p&&p.ph!==ph,e=energy(p?.sw&&p.src==='data'?p.start:null);
+  if(!due&&!sw&&!(p.src==='formule'&&e))return;
+  let tdee,src='data',err=null;
+  if(e){tdee=e.kcal;err=e.err;if(p?.src==='data'&&!force)tdee=Math.min(p.tdee+150,Math.max(p.tdee-150,tdee))}
+  else if(p?.src==='data'){tdee=p.tdee;err=p.err}
+  else{tdee=kg*36;src='formule'}
+  const r=rate(ph,a),kcal=Math.max(c.sex==='v'?1300:1700,Math.round((tdee+r*kg/100*1100)/50)*50);
+  c.plan={at:t,ph,start:sw||!p?t:p.start,sw:sw||!p&&ph!=='main'?1:p?.sw||0,rest:!chosen&&a.rest?1:0,chosen:chosen?1:0,src,tdee:Math.round(tdee),err:err&&Math.round(err),kg:+kg.toFixed(1),rate:r,was:p&&p.kcal!==kcal?p.kcal:p?.kcal===kcal?null:p?.was??null,kcal,...split(ph,kcal,kg)};
+  c.setup=true;saveCfg();
+}
+const planOn=()=>C().phase!=='self'&&!!C().plan;
+/* Haalt nieuwe cijfers op via je eigen koppeling, hooguit eens per 3 uur. */
+let healthErr='',healthBusy=false;
+async function syncHealth(force){
+  if(!LINK.get()||healthBusy||!force&&Date.now()-(+localStorage.getItem('voeding-health')||0)<108e5)return;
+  healthBusy=true;
+  try{const j=await drive({action:'health',have:HEALTH?.stamp||0});healthErr='';localStorage.setItem('voeding-health',Date.now());if(j.health&&setHealth(j.health)){plan();if(!$('#dlg').open&&['home','plan','settings'].includes(V.v)&&!/INPUT|SELECT/.test(document.activeElement?.tagName))render()}}
+  catch(e){healthErr=/onbekende actie/.test(e.message)?'Je script in Drive is nog de oude versie. Plak de nieuwe code en implementeer opnieuw.':e.message}
+  healthBusy=false;
+}
+/* ---------- Scherm Advies ---------- */
+const sgn=(n,d)=>(n<0?'−':'+')+f(Math.abs(n),d);
+const stamp=()=>HEALTH?dname(HEALTH.labels.at(-1),{day:'numeric',month:'long'}).toLowerCase():'';
+function reasons(){
+  const a=advice(),e=energy(),R=[],fat=a.fat,L=a.L,b=x=>f(x+a.off,1);
+  if(fat==null)R.push(['Vetpercentage onbekend','Zonder vetpercentage kan ik geen richting kiezen. Koppel je health dashboard of vul het in bij Instellingen.']);
+  else if(a.ph==='bulk')R.push([`Je vetpercentage is laag: ${f(fat,1)}%`,`Tot ongeveer ${b(GRENS.bulkVan)}% heb je ruimte om aan te komen. Cutten zou je nu vooral kracht en spiermassa kosten.${a.robust?' Ook als je weegschaal er 3 punten naast zit, blijft dit advies gelijk.':''}`]);
+  else if(a.ph==='cut')R.push([`Je vetpercentage is ${f(fat,1)}%`,`Eerst terug naar ongeveer ${b(GRENS.cutTot)}% geeft je daarna een lange periode om te bulken.${a.robust?'':' Je zit dicht bij een grens, dus dit is geen hard advies.'}`]);
+  else R.push([`Je vetpercentage is ${f(fat,1)}%`,a.rest?'Je cut duurt lang genoeg of kost je kracht. Eet twee weken op onderhoud en ga dan verder.':'Je zit in het midden en wordt op onderhoud nog sterker. Dan is aankomen of afvallen nu niet nodig.']);
+  if(e){const w=e.week/(weight()||80)*100;R.push([Math.abs(w)<.12?'Je gewicht staat stil':w>0?'Je komt aan':'Je valt af',`${sgn(e.week,2)} kg per week over de laatste weken, bij gemiddeld ${f(e.intake,0)} kcal per dag.${a.ph==='bulk'&&w<.12?' Zonder overschot groei je op jouw niveau maar langzaam.':''}`])}
+  if(L)R.push([L.s>0?'Je wordt sterker':L.s<0?'Je kracht loopt terug':'Je kracht is wisselend',`Over 12 weken gaan ${L.up} van de ${L.n} oefeningen vooruit, ${L.down} achteruit en staan er ${L.n-L.up-L.down} stil.${a.ph==='bulk'?L.s>0?' Een klein overschot is dan genoeg.':' Daarom krijg je een iets groter overschot.':a.ph==='cut'&&L.s<0?' Daarom gaat het afvallen rustiger.':''}`]);
+  if(a.ready!=null&&a.ready<50)R.push(['Je herstel is matig',`Je herstelscore was de laatste twee weken gemiddeld ${f(a.ready,0)} van 100. ${a.ph==='cut'?'Let op dat je tekort niet te groot wordt.':'Meer koolhydraten helpen, maar slaap en rust tellen zwaarder.'}`]);
+  return R;
+}
+const uitleg=p=>`Je onderhoud is ongeveer ${f(p.tdee,0)} kcal${p.err?` (${f(Math.max(50,Math.round(p.err/10)*10),0)} meer of minder)`:p.src==='formule'?', een ruwe schatting uit je gewicht':''}. ${p.rate?`Voor ${sgn(p.rate,1)}% per week (${sgn(p.rate*p.kg/100,2)} kg) komt daar ${f(Math.abs(p.kcal-p.tdee),0)} kcal ${p.rate>0?'bij':'af'}.`:'Daar blijf je op zitten.'}`;
+const planCard=()=>{const c=C(),a=advice();if(!planOn())return'';const p=c.plan;return`<button class="adv" data-a="go" data-id="plan"><small>${p.chosen?'Jouw keuze':'Mijn advies'}</small><b>${cap(FASE[p.ph])} op ${f(p.kcal,0)} kcal</b><span class="sm">${p.chosen&&a.ph!==p.ph?`Let op: ik raad ${FASE[a.ph]} aan. `:reasons().slice(0,1).map(r=>r[0]+'. ').join('')}Bekijk waarom.</span></button>`};
+const planView=()=>{
+  const c=C(),p=c.plan,a=advice(),self=c.phase==='self';
+  let h=back('Jouw doel');
+  if(!p&&!self)return h+'<p>Vul eerst je geboortedatum, geslacht en gewicht in bij Instellingen.</p><button class="pri wide" style="margin-top:14px" data-a="go" data-id="settings">Naar Instellingen</button>';
+  h+=`<p class="soft">Mijn advies</p><p class="bigw">${cap(FASE[a.ph])}</p><p>${a.fat==null?'Voorlopig, want je vetpercentage is onbekend.':a.robust?'Dit is een duidelijk advies.':'Dit is een voorzichtig advies.'}</p>`;
+  h+=reasons().map(([t,x])=>`<div class="tip" style="margin-top:8px"><b>${esc(t)}</b><span class="sm">${esc(x)}</span></div>`).join('');
+  h+=`<h2>Waar wil je op sturen?</h2><div class="chips" style="flex-wrap:wrap" role="group" aria-label="Doel">${[['auto','Volg het advies'],['cut','Cutten'],['main','Onderhouden'],['bulk','Bulken'],['self','Zelf invullen']].map(([k,l])=>`<button data-a="phase" data-id="${k}" aria-pressed="${(c.phase||'auto')===k}">${l}</button>`).join('')}</div>`;
+  if(self)return h+'<p style="margin-top:12px">Je calorieën en macro’s vul je zelf in bij Instellingen.</p><button class="wide" style="margin-top:12px" data-a="go" data-id="settings">Naar Instellingen</button>';
+  h+=`<h2>${f(p.kcal,0)} kcal per dag</h2><p>${uitleg(p)}${p.was?` Vorige keer was je doel ${f(p.was,0)} kcal.`:''}</p>
+  <ul class="list" style="margin-top:10px">${[['prot','Eiwit',4,`${f(p.prot/p.kg,1)} gram per kg. Genoeg voor herstel${p.ph==='cut'?', en extra om spieren te houden tijdens het cutten':', meer levert weinig op'}.`],['fat','Vet',9,`${f(p.fat/p.kg,1)} gram per kg. Genoeg voor je hormonen, zonder calorieën te verspillen.`],['carb','Koolhydraten',4,`${f(p.carb/p.kg,1)} gram per kg. Alles wat overblijft, als brandstof voor je training.`]].map(([k,n,q,x])=>`<li class="row" style="padding:10px 0"><span class="g"><b>${n}</b><br><span class="soft sm">${x}</span></span><span class="r"><b class="num">${f(p[k],0)} g</b><br><span class="soft sm">${f(p[k]*q/p.kcal*100,0)}%</span></span></li>`).join('')}</ul>
+  <p style="margin-top:12px">${p.ph==='bulk'?`Je bulkt door tot je weegschaal ongeveer ${f(GRENS.bulkTot+a.off,0)}% vet aangeeft.`:p.ph==='cut'?`Je cut door tot ongeveer ${f(GRENS.cutTot+a.off,0)}% vet, met na 12 weken twee weken onderhoud.`:'Elke week kijk ik of een andere richting beter past.'} De app rekent elke week opnieuw. De volgende keer is ${dname(plus(p.at,7),{weekday:'long',day:'numeric',month:'long'}).toLowerCase()}.</p>
+  <button class="wide" style="margin-top:12px" data-a="replan">Nu opnieuw berekenen</button>
+  <p class="soft sm" style="margin-top:16px">${HEALTH?`Cijfers uit je health dashboard tot en met ${stamp()}.`:'Nog geen cijfers uit je health dashboard.'} ${esc(healthErr)} Tempo, eiwit en vet volgen de adviezen voor krachtsporters van <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6680710/" target="_blank" rel="noopener">Iraki e.a. (2019)</a> en <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4033492/" target="_blank" rel="noopener">Helms e.a. (2014)</a>. De vetgrenzen zijn een eigen keuze. Een weegschaal meet je vetpercentage niet precies. Dit is geen medisch advies.</p>`;
+  return h;
+};
