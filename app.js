@@ -515,23 +515,25 @@ function amount(x,entry,last){
 /* Gewicht of naam van een portie veranderd bij een product uit Cronometer: pas de regels die het al gebruiken aan.
    Wat in porties is gelogd, houdt zijn calorieën. Wat in grammen is gelogd, houdt zijn grammen. */
 function reweigh(x){
-  const s=x.sc||1,old=x.rn,nw=x.cp==null?x.p[0]?.[0]:x.cn??old,all=x.sa;for(const k of['sc','rn','sa','cp','cn'])delete x[k];if(s===1&&(!old||old===nw))return[];
-  return scaleItems(x.id,i=>{if(all||i.u===old)i.g=+(i.g*s).toFixed(2);if(old&&i.u===old)i.u=nw});
+  const s=x.sc||1,old=x.rn,nw=x.cp==null?x.p[0]?.[0]:x.cn??old,all=x.sa,cu=x.cu,is=i=>old&&(i.u===old||cu&&i.u===cu);for(const k of['sc','rn','sa','cp','cn','cu'])delete x[k];if(s===1&&(!old||old===nw))return[];
+  return scaleItems(x.id,i=>{const m=is(i);if(all||m)i.g=+(i.g*s).toFixed(2);if(m)i.u=nw});
 }
 function scaleItems(id,fn){const L=[];for(const c of['days','meals'])for(const k in S[c])if(S[c][k].items.some(i=>i.f===id)){const o=copy(S[c][k]);for(const i of o.items)if(i.f===id)fn(i);if(!same(o,S[c][k]))L.push([c+'/'+k,o])}return L}
 /* Waarden per 100 gram omrekenen naar een ander portiegewicht. Schattingen op basis van een ander product gelden al per 100 gram. */
 const scaleV=(x,q)=>{for(const k in x.v)if(!x.e?.[k])x.v[k]=+(x.v[k]*q).toPrecision(5)};
 /* De portie uit Cronometer: naam en gewicht zoals de overgenomen dagen ze gebruiken. */
 function cronPor(id){const L=[];for(const d in S.days)if(S.days[d].src==='cron')for(const i of S.days[d].items)if(i.f===id&&i.m==='cron'&&i.u&&i.q>0)L.push([i.u,i.g/i.q]);if(!L.length)return null;L.sort((a,b)=>a[1]-b[1]);return L[L.length>>1]}
+/* Welke portie van het product is dat? De naam kan intussen anders zijn, dan telt het gewicht. */
+const cronIdx=(x,c)=>{const n=x.p.findIndex(p=>p[0]===c[0]);return n>=0?n:x.p.findIndex(p=>Math.abs(p[1]/c[1]-1)<.01)};
 /* Tot 24-12-2026 veranderde een tweede gewicht alleen de portie en niet de waarden. Zet dat één keer per toestel recht. */
 async function fixWeights(){
-  if(localStorage.getItem('voeding-gewicht'))return;const W=[];for(const x of Object.values(S.foods)){
-    if(x.id[0]!=='c'||x.ng||x.p?.length!==1)continue;const c=cronPor(x.id),[u,g]=x.p[0];if(!c||c[0]!==u||!(g>0)||Math.abs(c[1]/g-1)<.01)continue;
+  if(localStorage.getItem('voeding-gewicht2'))return;const W=[];for(const x of Object.values(S.foods)){
+    if(x.id[0]!=='c'||x.ng||x.p?.length!==1)continue;const c=cronPor(x.id),[u,g]=x.p[0];if(!c||!(g>0)||Math.abs(c[1]/g-1)<.01)continue;
     const y=copy(x);scaleV(y,c[1]/g);W.push(['foods/'+y.id,y]);
     /* Een dag kan al in de lijst staan door een ander product. */
-    for(const[k,o]of scaleItems(y.id,i=>{if(i.u===u&&i.q>0)i.g=+(i.q*g).toFixed(2)})){const h=W.find(w=>w[0]===k);if(!h)W.push([k,o]);else h[1].items=h[1].items.map((i,n)=>i.f===y.id?o.items[n]:i)}
+    for(const[k,o]of scaleItems(y.id,i=>{if((i.u===u||i.u===c[0])&&i.q>0){i.u=u;i.g=+(i.q*g).toFixed(2)}})){const h=W.find(w=>w[0]===k);if(!h)W.push([k,o]);else h[1].items=h[1].items.map((i,n)=>i.f===y.id?o.items[n]:i)}
   }
-  await putAll(W);localStorage.setItem('voeding-gewicht','1');
+  await putAll(W);localStorage.setItem('voeding-gewicht2','1');
 }
 /* ---------- Gelogde maaltijd aanpassen ---------- */
 let G=null;
@@ -554,7 +556,7 @@ function addItems(items,d=V.date,m=V.meal){
 }
 const guessMeal=()=>{const L=C().meals.filter(m=>!m.off),h=new Date().getHours()+new Date().getMinutes()/60,t=[[/ontbijt/i,5,10.5],[/lunch/i,11.5,14.5],[/avond|diner/i,17,20.5]].find(([,a,b])=>h>=a&&h<b),x=t&&L.find(m=>t[0].test(m.name));return(x||L.find(m=>/tussen|snack/i.test(m.name))||L[0]).id};
 const blank=(o={})=>({id:'e'+uid(),n:'',b:'',bc:'',v:{},e:{},p:[],s:'zelf ingevuld',...o});
-const editFood=(x,o={})=>{const d=copy({p:[],e:{},...x}),c=d.id?.[0]==='c'&&!d.ng&&cronPor(d.id),n=c?d.p.findIndex(p=>p[0]===c[0]):-1;if(n>=0)d.cp=n;return go('food',{swap:null,d,per:0,open:false,msg:'',after:false,...o})};
+const editFood=(x,o={})=>{const d=copy({p:[],e:{},...x}),c=d.id?.[0]==='c'&&!d.ng&&cronPor(d.id),n=c?cronIdx(d,c):-1;if(n>=0){d.cp=n;d.cu=c[0]}return go('food',{swap:null,d,per:0,open:false,msg:'',after:false,...o})};
 /* Kopiëren naar een andere dag of maaltijd. */
 function copySheet(title,items,keepMeal){
   V.cp={items,keepMeal};
