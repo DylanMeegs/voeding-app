@@ -489,6 +489,11 @@ function hist(){const want=V.v!=='home'||$('#dlg').open,on=!!history.state?.away
 addEventListener('popstate',()=>{if(leaving){leaving=false;return}if($('#dlg').open){closeSheet(true);hist();return}if(V.v!=='home'){V.v='home';V.tpl=V.grp=null;render(true)}});
 function go(v,o={}){V.more=false;if(!['add','food','label','plate'].includes(v)||V.v!=='add'&&v==='add'&&!['food','label','plate'].includes(V.v))V.tm=null;if(!['add','food','label','plate'].includes(v))V.grp=null;$('#toast').textContent='';if(!['label','plate','food'].includes(v))V.sh={};V.from=V.v;Object.assign(V,o,{v});V.err='';closeSheet(true);render(true)}
 let stopCam=null;
+/* Laat de AI de ontbrekende stoffen van een product schatten. Geeft het aantal ingevulde waarden terug. */
+async function aiFill(d){
+  const known=Object.fromEntries(Object.entries(d.v).filter(([k])=>!d.e?.[k])),o=await askAi('micro',[],`Product: ${d.n}${d.b?' van '+d.b:''}\nIngrediënten: ${d.ing||'onbekend'}\nBekend per ${d.ng?'portie':'100 gram'}: ${JSON.stringify(known)}`);
+  return fill(d,{...clean(o.waarden),fat:null},who()+': '+o.toelichting,true);
+}
 function sheet(h,first){const d=$('#dlg');$('#sheet').innerHTML=h;if(!d.open)d.showModal();d.scrollTop=0;hist();if(first)setTimeout(()=>{const e=$(first);e?.focus();e?.select?.()},50)}
 function closeSheet(quiet){stopCam?.();stopCam=null;if($('#dlg').open)$('#dlg').close();if(!quiet)hist()}
 $('#dlg').addEventListener('click',e=>{if(e.target===$('#dlg'))closeSheet()});
@@ -621,9 +626,9 @@ function tplSheet(id){
 }
 const setTpl=fn=>{const m=copy(S.meals[V.tid]);fn(m);put('meals/'+V.tid,m)};
 /* ---------- Acties ---------- */
-const DO={...ROW,...REPORT,
+const DO={...ROW,...REPORT,...MICDO,
 tabGo:e=>go(e.id,{tpl:null,q:'',off:null,...(e.id==='diary'?{date:today()}:{})}),go:e=>go(e.id,e.id==='plate'&&!V.sh?{sh:{}}:{}),
-back(){const f=V.from;V.sh={};if(V.v==='food'&&V.after)return go('add');if(V.v==='plan')return go('home');if(V.v==='cmp')return go(f==='diary'?f:'home');if(V.v==='add')return V.tpl&&V.tb?.tid===V.tpl?tplBack():V.tpl?go('foods',{tpl:null}):go('diary');if(V.v==='plate')return go('add');if(V.v==='label')return go('food');if(V.v==='report')return go(V.rf==='home'?'home':'diary');if(V.v==='nuts')return V.nr?go('report'):go(V.nd?'diary':'home');if(V.v==='food')return go(f==='diary'||f==='add'?f:'foods');go('home')},
+back(){const f=V.from;V.sh={};if(V.v==='food'&&V.after)return go('add');if(V.v==='plan')return go('home');if(V.v==='cmp')return go(f==='diary'?f:'home');if(V.v==='add')return V.tpl&&V.tb?.tid===V.tpl?tplBack():V.tpl?go('foods',{tpl:null}):go('diary');if(V.v==='plate')return go('add');if(V.v==='label')return go('food');if(V.v==='report')return go(V.rf==='home'?'home':'diary');if(V.v==='nuts')return V.nr?go('report'):go(V.nd?'diary':'home');if(V.v==='food')return go(f==='diary'||f==='add'||f==='report'?f:'foods');go('home')},
 close:()=>closeSheet(),undo(){undo?.();undo=null;$('#toast').textContent=''},yes(){const y=V.yes;closeSheet(true);y();hist()},
 period(e){V.period=+e.n;render()},
 date(e){V.date=plus(V.date,+e.n);render(true)},
@@ -681,11 +686,11 @@ quick:()=>sheet(`<h3>Snel invullen</h3><form class="stack" data-s="quick"><label
 newFood:()=>editFood(blank(),{after:V.v==='add'}),own:e=>editFood(halfFood(e.id),{after:V.v==='add'||V.v==='home'}),
 ownPhoto:e=>{const d=halfFood(e.id),after=V.v==='add'||V.v==='home';V.sh={};go('label',{swap:null,d,after,desc:'',sh:{}})},
 labelFor:()=>go('label',{sh:{}}),editFood:e=>editFood(S.foods[e.id]),
-saveFood(){const x=V.d;if(!x.n.trim())return toast('Geef het product een naam.');if(x.v.kcal==null)return toast('Vul de calorieën in.');x.n=x.n.trim();delete x._h;if(x.cp!=null)x.cn=x.p[x.cp]?.[0]?.trim()||'1 portie';cleanPor(x);const W=reweigh(x);if(!Object.keys(x.e||{}).length)delete x.es;putAll([['foods/'+x.id,copy(x)],...W]);if(V.swap)return swapFood(x);if(V.after){V.after=false;go('add',{q:'',off:null});amount(S.foods[x.id])}else{go(V.from==='diary'?'diary':'foods',{tab:'foods'});toast('Opgeslagen')}},
+saveFood(){const x=V.d;if(!x.n.trim())return toast('Geef het product een naam.');if(x.v.kcal==null)return toast('Vul de calorieën in.');x.n=x.n.trim();delete x._h;if(x.cp!=null)x.cn=x.p[x.cp]?.[0]?.trim()||'1 portie';cleanPor(x);const W=reweigh(x);if(!Object.keys(x.e||{}).length)delete x.es;putAll([['foods/'+x.id,copy(x)],...W]);if(V.swap)return swapFood(x);if(V.after){V.after=false;go('add',{q:'',off:null});amount(S.foods[x.id])}else{go(V.from==='diary'||V.from==='report'?V.from:'foods',{tab:'foods'});toast('Opgeslagen')}},
 hideFood(){const x=V.d;confirmBox(`${x.n} uit je lijst halen?`,'Uit de lijst halen',()=>{put('foods/'+x.id,{...S.foods[x.id],hide:1});go('foods',{tab:'foods'})},'Dagen waarop je het at, blijven kloppen.')},
 like(){const L=similar([V.d.n,V.d.b].join(' '),V.d.v,8);sheet(`<h3>Vergelijkbaar product</h3><p class="soft sm">Alleen wat nog ontbreekt of geschat is, wordt ingevuld.</p><input id="lq" type="search" data-c="likeQ" placeholder="Zoek een basisproduct" aria-label="Zoek een basisproduct"><ul class="list" id="ll">${L.map(x=>fItem(x,'likeIt')).join('')||'<li style="padding:10px 0">Niets gevonden op naam. Zoek hierboven.</li>'}</ul>`)},
 likeIt(e){const m=food(e.id),n=fill(V.d,m.v,m.n,true);closeSheet(true);render();toast(n+' waarden ingevuld')},
-async micro(){const d=V.d;if(!d.n||d.v.kcal==null)return toast('Vul eerst de naam en de calorieën in.');toast(who()+' schat de waarden…');try{const known=Object.fromEntries(Object.entries(d.v).filter(([k])=>!d.e?.[k])),o=await askAi('micro',[],`Product: ${d.n}${d.b?' van '+d.b:''}\nIngrediënten: ${d.ing||'onbekend'}\nBekend per 100 gram: ${JSON.stringify(known)}`);if(V.d!==d)return;fill(d,{...clean(o.waarden),fat:null},who()+': '+o.toelichting,true);render();toast('Ingevuld door '+who())}catch(e){toast(e.message)}},
+async micro(){const d=V.d;if(!d.n||d.v.kcal==null)return toast('Vul eerst de naam en de calorieën in.');toast(who()+' schat de waarden…');try{await aiFill(d);if(V.d!==d)return;render();toast('Ingevuld door '+who())}catch(e){toast(e.message)}},
 async ask(e){const job=e.id,shots=['front','table','ingr','p1','p2'].map(k=>V.sh[k]).filter(Boolean);V.busy=true;V.err='';render();try{const o=await askAi(job,shots,job==='plate'&&V.desc?'Beschrijving van de gebruiker: '+V.desc:'');V.busy=false;if(V.v===job){render();answer(job,o)}}catch(x){V.busy=false;V.err=x.message;if(V.v===job)render()}},
 async share(e){const L=Object.values(V.sh).filter(Boolean),t=manual(e.id,e.id==='plate'&&V.desc?'Beschrijving van de gebruiker: '+V.desc:'');try{await navigator.clipboard.writeText(t)}catch{return toast('Kopiëren lukte niet.')}if(!L.length)return toast('Opdracht gekopieerd. Plak hem in de Claude-app.');try{const files=await Promise.all(L.map(async(u,i)=>new File([await(await fetchData(u))],`foto-${i+1}.jpg`,{type:'image/jpeg'})));if(navigator.canShare?.({files}))await navigator.share({files});else toast('Opdracht gekopieerd. Voeg de foto’s zelf toe in Claude.')}catch(x){if(x.name!=='AbortError')toast('Opdracht gekopieerd. Delen lukte niet, voeg de foto’s zelf toe in Claude.')}},
 paste(e){try{answer(e.id,parse(e.id,$('#paste').value))}catch(x){$('#amsg').textContent=x.message}},
@@ -763,6 +768,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='rq')mealPrev();
   if(t.id==='aq'){A.ty=num(t.value);prev();const r=readA();if(r)A.g=r.g}
   if(t.id==='q'){V.q=t.value;V.off=null;$('#res').innerHTML=results()}
+  if(t.id==='mq')$('#ml').innerHTML=micList(food(micId),t.value.trim());
   if(t.id==='lq'){const L=t.value.trim()?search(t.value,'').filter(x=>x.id[0]==='u'||x.id[0]==='n'):similar(V.d.n,V.d.v,8);$('#ll').innerHTML=L.slice(0,12).map(x=>fItem(x,'likeIt')).join('')}
   if(t.id==='desc'){const b=$('[data-a=ask],[data-a=share]');V.desc=t.value;if(b)b.disabled=!(V.desc.trim()||V.sh.p1)}
   if(t.dataset.c==='fld')V.d[t.dataset.k]=t.value});

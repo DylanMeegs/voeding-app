@@ -40,6 +40,7 @@ function reportView(){
   const top=contrib('kcal',t.items).slice(0,5);
   h+=`<h2>Meeste calorieën uit</h2><ul class="list">${top.map(c=>`<li class="row" style="padding:8px 0"><span class="g">${esc(c.x.n)}</span><span>${f(c.a,0)} kcal · ${f(c.r*100,0)}%</span></li>`).join('')}</ul>`;
   if(full)h+=`<h2>Scores van deze dag</h2>`+sc.list.filter(s=>s.main).map(s=>`<button class="sc" data-a="score" data-id="${s.id}"><span>${s.n}</span><span class="num">${s.v??'?'}</span>${bar((s.v||0)/100)}</button>`).join('');
+  h+=micSection(t.items);
   const A=part?[]:addTips(t).slice(0,2);
   if(A.length)h+=`<h2>${d===plus(today(),-1)?'Tip voor vandaag':'Dit had geholpen'}</h2>`+A.map(o=>`<div class="tip"><b>${esc(o.x.n)}</b><span class="sm">${esc(o.pn)} (${f(o.g,0)} g) vult vooral ${andList(o.w.slice(0,3).map(w=>low1(w.k)))} aan.</span></div>`).join('');
   return h+`<div class="tools" style="margin-top:28px"><button data-a="repNuts">Alle voedingsstoffen</button><button data-a="toDay" data-id="${d}">Naar het dagboek</button></div><p class="soft sm" style="margin-top:16px">Het rapport vergelijkt met je doelen van nu, ook bij oudere dagen. Eén dag onder een aanbeveling is geen tekort, kijk daarvoor naar je gemiddelde op Overzicht.</p>`;
