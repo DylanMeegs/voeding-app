@@ -11,8 +11,10 @@ const RFRESH=/banan|\bapple|\bappel|kiwi|berr|bessen|mango|carrot|wortel|spinach
 /* Zoet of zuivel leggen we niet bij een warme maaltijd. */
 const RSWEET=/banan|banaan|skyr|yog|kwark|pudding|milkshake|shake|\bwhey\b|choco|berr|bessen|kiwi|mango|\bapple|\bappel|smacks|cornflakes|oats|havervlok|havermout|noten|koek|cookie|reep|\bbar\b/i;
 const restHot=i=>RCOOK.test(i.x.n)&&!RFRESH.test(i.x.n);
-function restLeft(){
-  const t=total(day(today()).items),left={};for(const k of['kcal','prot','carb','fat'])left[k]=goal(k)-t.v[k];
+/* De dag waarvoor de ideeën zijn: vandaag, of een dag die je vooruit plant. */
+let restDay=null;
+function restLeft(d=restDay||today()){
+  const t=total(day(d).items),left={};for(const k of['kcal','prot','carb','fat'])left[k]=goal(k)-t.v[k];
   const max=left.kcal>900?700:left.kcal,s=max/left.kcal;
   /* Koolhydraten vullen op wat er na eiwit en vet aan calorieën overblijft. */
   const prot=Math.max(0,left.prot*s),fat=Math.max(0,left.fat*s);
@@ -22,7 +24,7 @@ function restLeft(){
 /* Producten met de hoeveelheden die je ervan zou nemen. */
 function restPool(R){
   const u=usage(),from=plus(today(),-45),out=[],seen=[],cook=R.kcal>=400;
-  const okay=x=>!x.hide&&x.v.kcal>0&&!RNO.test(x.n+' '+(x.b||''))&&!RTOP.test(x.n)&&(cook||RFRESH.test(x.n)||!RCOOK.test(x.n));
+  const okay=x=>!x.hide&&!isSup(x)&&!/^g_/.test(x.id)&&x.v.kcal>0&&!RNO.test(x.n+' '+(x.b||''))&&!RTOP.test(x.n)&&(cook||RFRESH.test(x.n)||!RCOOK.test(x.n));
   const put1=(x,a,own)=>{
     const W=micWords(x).filter(w=>!MICWEAK.test(w));if(seen.some(s=>s.length&&W.length&&s.join()===W.join()))return;
     const L=[],base=a.u?Math.max(.5,Math.round(a.q*2)/2):0,step=a.u&&!/portie|snee|glas|schaal/i.test(a.u)?1:.5;
@@ -50,7 +52,7 @@ function restCost(L,R){
 }
 function restIdeas(n=9){
   const R=restLeft();if(!(R.left.kcal>=100))return{R,L:[]};
-  R.ate=new Set(day(today()).items.map(i=>i.f));
+  R.ate=new Set(day(restDay||today()).items.map(i=>i.f));
   const P=restPool(R),mix=(a,b)=>!a.some(i=>i.x.id===b.x.id||i.W.some(w=>b.W.includes(w))||restHot(i)&&RSWEET.test(b.x.n)||restHot(b)&&RSWEET.test(i.x.n)),by=(a,b)=>a.c-b.c;
   let beam=P.map(i=>[i]),all=[];
   for(let d=0;d<3;d++){
@@ -72,10 +74,10 @@ function restFocus(R){
 }
 let restNow=null;
 function restSheet(at=0){
-  const{R,L}=restNow=at?restNow:restIdeas(),h=new Date().getHours(),low=R.low.filter(l=>l.need>goal(l.k)*.15).sort((a,b)=>b.need/goal(b.k)-a.need/goal(a.k)).slice(0,3);restNow.at=at;
-  if(!(R.left.kcal>=100))return sheet(`<h3>Je zit al rond je calorieën</h3><p>${R.left.kcal<-50?`Je zit ${f(-R.left.kcal,0)} kcal boven je doel. Je hoeft vandaag niets meer aan te vullen.`:'Je hoeft vandaag niets meer aan te vullen.'}</p><button class="wide" data-a="close">Sluiten</button>`);
-  let s=`<h3 tabindex="-1" autofocus style="outline:0">Nog ${f(R.left.kcal,0)} kcal over</h3><p>${restFocus(R)}</p>`;
-  if(low.length)s+=`<p class="soft sm">Vandaag nog laag: ${andList(low.map(l=>low1(l.k)))}.</p>`;
+  const fut=restDay>today(),{R,L}=restNow=at?restNow:restIdeas(),h=fut?0:new Date().getHours(),low=R.low.filter(l=>l.need>goal(l.k)*.15).sort((a,b)=>b.need/goal(b.k)-a.need/goal(a.k)).slice(0,3);restNow.at=at;
+  if(!(R.left.kcal>=100))return sheet(`<h3>Je zit al rond je calorieën</h3><p>${R.left.kcal<-50?`Je zit ${f(-R.left.kcal,0)} kcal boven je doel. Je hoeft niets meer aan te vullen.`:'Je hoeft niets meer aan te vullen.'}</p><button class="wide" data-a="close">Sluiten</button>`);
+  let s=`<h3 tabindex="-1" autofocus style="outline:0">Nog ${f(R.left.kcal,0)} kcal over${fut?' voor '+dname(restDay).toLowerCase():''}</h3><p>${restFocus(R)}</p>`;
+  if(low.length)s+=`<p class="soft sm">${fut?'Op deze dag':'Vandaag'} nog laag: ${andList(low.map(l=>low1(l.k)))}.</p>`;
   if(R.t.v.na>limit('na')*.95)s+='<p class="soft sm">Je zit al aan je zoutgrens. Zoute producten gaan daarom niet voor.</p>';
   if(R.part)s+=`<p class="soft sm">Dit zijn ideeën voor je volgende eetmoment, van ongeveer ${f(R.kcal,0)} kcal.</p>`;
   if(h>=21&&R.left.kcal>=500)s+='<p class="soft sm">Het is al laat. Een grote maaltijd vlak voor bed kan je slaap storen, dus je hoeft niet alles op te maken.</p>';
@@ -85,12 +87,12 @@ function restSheet(at=0){
   s+=`<div class="menu" style="margin-top:14px">${L.length>3?`<button class="wide" data-a="restMore">${at+3<L.length?'Andere ideeën':'Terug naar de eerste ideeën'}</button>`:''}<button class="wide" data-a="close">Sluiten</button></div><p class="soft sm" style="margin-top:12px">Je hoeft niet precies op je doel uit te komen. Een dag er iets onder is geen probleem.</p>`;
   sheet(s);
 }
-const restCard=()=>{const r=restLeft();return r.t.kc>0&&r.left.kcal>=100?`<button class="adv" data-a="rest"><small>Nog ${f(r.left.kcal,0)} kcal over</small><b>Wat past er nog?</b><span>Ideeën die passen bij je dag van vandaag.</span></button>`:''};
+const restCard=(d=today())=>{const r=restLeft(d);return r.t.kc>0&&r.left.kcal>=100?`<button class="adv" data-a="rest" data-id="${d}"><small>Nog ${f(r.left.kcal,0)} kcal over</small><b>Wat past er nog?</b><span>${d>today()?'Ideeën voor deze geplande dag.':'Ideeën die passen bij je dag van vandaag.'}</span></button>`:''};
 const REST={
-rest:()=>restSheet(),
+rest(e){restDay=e.id||today();restSheet()},
 restMore(){const n=restNow.at+3;restNow.at=0;if(n<restNow.L.length)restSheet(n);else{restSheet()}},
 restAdd(e){
-  const o=restNow.L[+e.n],m=guessMeal();if(!o)return;V.tpl=null;V.grp=null;
-  const u=addItems(o.L.map(i=>({f:keep(i.x),...i.o})),today(),m);closeSheet(true);render();toast('Toegevoegd aan '+mName(today(),m).toLowerCase(),u);
+  const o=restNow.L[+e.n],d=restDay||today(),fut=d>today(),m=fut&&mealIds(d).find(x=>!isIntra(x)&&!day(d).items.some(i=>i.m===x.id))?.id||guessMeal();if(!o)return;V.tpl=null;V.grp=null;
+  const u=addItems(o.L.map(i=>({f:keep(i.x),...i.o})),d,m);closeSheet(true);render();toast('Toegevoegd aan '+mName(d,m).toLowerCase(),u);
 }
 };

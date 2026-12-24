@@ -31,7 +31,7 @@ function micRank(x){
 /* Nullen die waarschijnlijk 'niet ingevuld' betekenen. Bij light frisdrank, olie en suiker kan alles op 0 kloppen. */
 const MICSURE=.55;
 function micCheck(x,L=micCan()){
-  const zero=L.filter(s=>x.v[s.k]===0&&!x.e?.[s.k]).map(s=>s.k),gap=micGap(x,L),known=L.length-gap.length,kc=x.v.kcal||0,o={zero,gap,known,sus:[],all:false,fine:false,by:null,best:null,gain:0};
+  const zero=L.filter(s=>x.v[s.k]!=null&&x.v[s.k]<1e-9&&!x.e?.[s.k]).map(s=>s.k),gap=micGap(x,L),known=L.length-gap.length,kc=x.v.kcal||0,o={zero,gap,known,sus:[],all:false,fine:false,by:null,best:null,gain:0};
   const rank=micRank(x).filter((c,i,A)=>c.s>=MICSURE&&c.s>=A[0].s-.8).slice(0,3),near=rank.map(c=>c.y),sure=rank.filter(c=>c.c>.5).map(c=>c.y),most=known>=5&&zero.length>=known*.8,per=n=>kc>0?(n||0)/kc*100:0;
   if(most&&kc>=15&&(per(x.v.prot)>=1||per(x.v.fib)>=1)){o.sus=zero;o.all=true}
   else{
@@ -56,7 +56,7 @@ function micDay(items){
   const L=micCan(),o={big:[],zero:[],better:[],few:[],est:[],fine:[],ok:[],full:0},kc={};
   for(const i of items)kc[i.f]=(kc[i.f]||0)+kcalOf(i);
   for(const id of Object.keys(kc)){
-    const x=food(id);if(!x)continue;const c=micCheck(x,L),r={x,...c,est:micEst(x),kc:kc[id]};
+    const x=food(id);if(!x||supKnown(x))continue;const c=micCheck(x,L),r={x,...c,est:micEst(x),kc:kc[id]};
     if(x.mok&&(c.gap.length||c.sus.length))o.ok.push(r);
     else if(c.all)o.zero.push(r);
     else if(c.gap.length>=MICBIG)o.big.push(r);
@@ -109,7 +109,7 @@ mic(e){
 },
 micIt(e){const x=micOwn(),y=food(e.id);micDrop(x,y.v);const n=fill(x,y.v,y.n,true);if(!n)return toast('Dit product heeft geen waarden die hier ontbreken.');delete x.mok;micSave(x,`${n} waarden ingevuld vanuit ${y.n}`)},
 micOk(){const x=micOwn(),on=x.mok;if(on)delete x.mok;else x.mok=1;micSave(x,on?'Staat weer in de lijst':'Blijft zoals het is')},
-micEdit(){const x=micOwn();closeSheet(true);editFood(x)},
+micEdit(){const x=micOwn();closeSheet(true);if(x.ng&&!(x.v.kcal>0))supOpen(x,{msg:''});else editFood(x)},
 async micAi(){
   const id=micId,x=micOwn(),was=JSON.stringify(x.v);toast(who()+' schat de waarden…');
   try{const n=await aiFill(x,v=>micDrop(x,v));if(!n)return toast(who()+' kon niets invullen.');
