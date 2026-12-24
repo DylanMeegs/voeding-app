@@ -9,7 +9,8 @@ const STOF=[
 {k:'fat',n:'Vet',u:'g',g:'macro',c:'FAT',o:['fat',1]},
 {k:'sat',n:'waarvan verzadigd',u:'g',g:'macro',c:'FASAT',o:['saturated-fat',1],m:s=>s.kcal*.1/9},
 {k:'fib',n:'Vezels',u:'g',g:'macro',c:'FIBT',o:['fiber',1],d:s=>s.sex==='v'?30:40},
-{k:'na',n:'Zout',u:'g',x:.0025,q:'natrium in mg',g:'macro',c:'NA',o:['sodium',1e3],m:()=>2400},
+/* Zoutgrens: eigen keuze van 8 g per dag vanwege sport. De algemene richtlijn is hooguit 6 g (2400 mg natrium). */
+{k:'na',n:'Zout',u:'g',x:.0025,q:'natrium in mg',g:'macro',c:'NA',o:['sodium',1e3],m:()=>3200},
 {k:'mono',n:'Enkelvoudig onverzadigd',u:'g',g:'vet',c:'FAMSCIS',o:['monounsaturated-fat',1]},
 {k:'poly',n:'Meervoudig onverzadigd',u:'g',g:'vet',c:'FAPU',o:['polyunsaturated-fat',1]},
 {k:'trans',n:'Transvet',u:'g',g:'vet',c:'FATRS',o:['trans-fat',1],m:s=>s.kcal*.01/9},
