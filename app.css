@@ -137,3 +137,4 @@ a{color:inherit}
 h4{font-size:16px;margin:16px 0 6px}.ing{list-style:none;padding:0;margin:0}.ing li{padding:6px 0;border-top:1px solid var(--line)}.ing b{display:inline-block;min-width:76px}
 .mday{margin-top:26px}.mday header{align-items:center;margin-bottom:6px}.mday h2{margin:0;font-size:22px}.tools .pri{background:var(--btn);color:var(--btnink)}
 .shop .chk{padding:4px 0}.shop .chk>span:nth-child(2){flex:1;overflow-wrap:anywhere}.shop .off>span{text-decoration:line-through;opacity:.55}
+.zk{background:none;border:0;padding:8px 0 0;min-height:32px;font-size:14px;font-weight:500;color:var(--soft);text-align:left;text-decoration:underline;text-underline-offset:3px}

@@ -74,7 +74,7 @@ const GRSIZE={.7:'Klein',1:'Gewoon',1.4:'Groot'};
 let GG=null;
 const grAll=()=>GR.flatMap(([,L])=>L);
 const grSum=()=>{const v={kcal:0,prot:0,carb:0,fat:0};for(const n in GG.n){const x=grFood(...grAll().find(d=>d[0]===n)),g=x.p[0][1]*GG.n[n]*GG.size/100;for(const k in v)v[k]+=(x.v[k]||0)*g}return v};
-const grTotal=()=>{const v=grSum();return v.kcal?`<b>${f(v.kcal,0)} kcal</b> <span class="soft sm">waarschijnlijk tussen ${f(Math.round(v.kcal*.75/50)*50,0)} en ${f(Math.round(v.kcal*1.25/50)*50,0)}</span><br><span class="sm">${f(v.prot,0)} g eiwit · ${f(v.carb,0)} g koolhydraten · ${f(v.fat,0)} g vet</span>`:'<span class="soft">Tik aan wat je ongeveer at of gaat eten.</span>'};
+const grTotal=()=>{const v=grSum();return v.kcal?`<b>${f(v.kcal,0)} kcal</b> <span class="soft sm">waarschijnlijk tussen ${r50(v.kcal*.75)} en ${r50(v.kcal*1.5)}</span><br><span class="sm">${f(v.prot,0)} g eiwit · ${f(v.carb,0)} g koolhydraten · ${f(v.fat,0)} g vet</span>`:'<span class="soft">Tik aan wat je ongeveer at of gaat eten.</span>'};
 function grView(){
   return back('Grof schatten')+`<p class="soft">Voor uit eten of een feestje. Kies wat het dichtst in de buurt komt, het hoeft niet precies.</p>
   <div class="two" style="margin-top:12px"><label class="full">Naam<input data-c="grName" value="${esc(GG.name)}" placeholder="Bijvoorbeeld Kerstdiner"></label>${placeHtml()}</div>

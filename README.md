@@ -9,6 +9,7 @@ Voedingsdagboek voor op de telefoon, met micronutriënten, barcodescanner, score
 - `basis.json`: basisproducten met micronutriënten.
 - `sync.js`: houdt gekoppelde toestellen gelijk via de back-up in Google Drive (samenvoegen per dag en per regel).
 - `gebaren.js`: slepen, swipen en het menu per regel in het dagboek.
+- `zeker.js`: marge van geschatte calorieën (foto, grof schatten, snel invullen).
 - `rapport.js`: dagrapport.
 - Balkjes: groen, oranje, rood en grijs, zie `toneNut` in `app.js`.
 - `check.js`: waarschuwt voor waarden die niet kunnen.

@@ -269,10 +269,10 @@ async function shrink(file,max){
   c.width=Math.round(b.width*r);c.height=Math.round(b.height*r);c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();return c.toDataURL('image/jpeg',.85);
 }
 /* ---------- Google Drive (zie ook sync.js) ---------- */
-/* Eén regel per dag, voor je health dashboard. Zout in gram; leeg = geen gegevens. Bij bron "cronometer" is de dag overgenomen uit Health Connect: die telt het dashboard daar al. Momenten: zie moments(). */
+/* Eén regel per dag, voor je health dashboard. Zout in gram; leeg = geen gegevens. Bij bron "cronometer" is de dag overgenomen uit Health Connect: die telt het dashboard daar al. Momenten: zie moments(). De laatste drie kolommen: hoeveel kcal geschat is en waar het totaal waarschijnlijk tussen ligt (zeker.js). */
 function csv(){
-  const L=STOF.filter(s=>!s.hide),rows=[['datum','bron','momenten','volledig',...L.map(s=>s.k==='kcal'?'kcal':(s.k==='na'?'zout':s.k)+'_'+s.u.replace('µ','u'))].join(',')];
-  for(const d of Object.keys(S.days).sort()){if(d>today()||!S.days[d].items.length)continue;const t=total(S.days[d].items);rows.push([d,S.days[d].src==='cron'&&S.days[d].items.every(i=>i.m==='cron')?'cronometer':'app',S.days[d].src==='cron'?'':'"'+JSON.stringify(moments(d)).replace(/"/g,'""')+'"',t.kc>=minDay()?1:0,...L.map(s=>t.cov[s.k]?+(t.v[s.k]*(s.x||1)).toFixed(3):'')].join(','))}
+  const L=STOF.filter(s=>!s.hide),rows=[['datum','bron','momenten','volledig',...L.map(s=>s.k==='kcal'?'kcal':(s.k==='na'?'zout':s.k)+'_'+s.u.replace('µ','u')),'kcal_geschat','kcal_laag','kcal_hoog'].join(',')];
+  for(const d of Object.keys(S.days).sort()){if(d>today()||!S.days[d].items.length)continue;const t=total(S.days[d].items),cr=S.days[d].src==='cron'&&S.days[d].items.every(i=>i.m==='cron'),z=kcalRange(S.days[d].items);rows.push([d,cr?'cronometer':'app',S.days[d].src==='cron'?'':'"'+JSON.stringify(moments(d)).replace(/"/g,'""')+'"',t.kc>=minDay()?1:0,...L.map(s=>t.cov[s.k]?+(t.v[s.k]*(s.x||1)).toFixed(3):''),...(cr?['','','']:[z.est,z.lo,z.hi].map(n=>Math.round(n)))].join(','))}
   return rows.join('\n')+'\n';
 }
 /* Voegt dagen uit Cronometer toe zonder iets te overschrijven wat je zelf hebt ingevuld. */
@@ -404,7 +404,7 @@ home(){
 diary(){
   const d=V.date,o=day(d),t=total(o.items);
   let h=`<div class="dn"><button data-a="date" data-n="-1" aria-label="Vorige dag">‹</button><button data-a="pickDate">${cap(dname(d,{weekday:'short',day:'numeric',month:'short'}))}</button><button data-a="date" data-n="1" aria-label="Volgende dag">›</button></div>
-  <div class="sum"><div class="row"><span class="num g" style="text-align:left">${f(t.v.kcal,0)} / ${f(goal('kcal'),0)} kcal</span><span class="soft sm">${left(t.v.kcal)}</span></div>${bar(t.v.kcal/goal('kcal'),tonePlan('kcal',t.v.kcal,d>=today()||!logged(d)))}${macros(t.v,d>=today()||!logged(d))}</div>${o.items.length&&d<=today()?`<button class="wide" style="margin-top:14px" data-a="report" data-id="${d}">Dagrapport</button>`:''}`;
+  <div class="sum"><div class="row"><span class="num g" style="text-align:left">${f(t.v.kcal,0)} / ${f(goal('kcal'),0)} kcal</span><span class="soft sm">${left(t.v.kcal)}</span></div>${bar(t.v.kcal/goal('kcal'),tonePlan('kcal',t.v.kcal,d>=today()||!logged(d)))}${macros(t.v,d>=today()||!logged(d))}${zekerLine(o.items,d)}</div>${o.items.length&&d<=today()?`<button class="wide" style="margin-top:14px" data-a="report" data-id="${d}">Dagrapport</button>`:''}`;
   const rest=Object.entries(S.meals).filter(([id,m])=>repOn(m,d)&&!(o.ap||[]).includes(id));
   if(rest.length&&d>today())h+=`<div class="note" style="margin-top:14px">Vaste maaltijden komen op de dag zelf vanzelf in je dagboek.<br><button data-a="rep">Nu al invullen</button></div>`;
   for(const m of mealIds(d)){
@@ -642,7 +642,7 @@ function answer(job,o){
 }
 function plateSheet(){
   const o=V.pl,k=o.onderdelen.reduce((a,i)=>a+i.waarden.kcal*i.gram/100,0),s=n=>f(o.onderdelen.reduce((a,i)=>a+(i.waarden[n]||0)*i.gram/100,0),0);
-  sheet(`<h3>${esc(o.gerecht||'Je maaltijd')}</h3><div class="prev"><span><b id="pk">${f(k,0)}</b><span class="soft sm">kcal</span></span><span><b>${s('prot')}</b><span class="soft sm">eiwit</span></span><span><b>${s('carb')}</b><span class="soft sm">koolh.</span></span><span><b>${s('fat')}</b><span class="soft sm">vet</span></span></div><p class="sm">Schatting, kan ongeveer ${f(o.marge_procent||25,0)}% afwijken. ${esc(o.toelichting)}</p>
+  sheet(`<h3>${esc(o.gerecht||'Je maaltijd')}</h3><div class="prev"><span><b id="pk">${f(k,0)}</b><span class="soft sm">kcal</span></span><span><b>${s('prot')}</b><span class="soft sm">eiwit</span></span><span><b>${s('carb')}</b><span class="soft sm">koolh.</span></span><span><b>${s('fat')}</b><span class="soft sm">vet</span></span></div><p class="sm">Schatting, waarschijnlijk ${(m=>r50(k*(1-m[0]))+' tot '+r50(k*(1+m[1])))(kcalMarge({e:{kcal:1},mk:o.marge_procent}))} kcal. ${esc(o.toelichting)}</p>
   <div class="vals">${o.onderdelen.map((i,n)=>`<label for="pg${n}">${esc(i.naam)}<br><span class="soft sm">${f(i.waarden.kcal*i.gram/100,0)} kcal</span></label><input id="pg${n}" inputmode="decimal" data-c="pgram" data-n="${n}" aria-label="Gram ${esc(i.naam)}" value="${f(i.gram,0).replace('.','')}">`).join('')}</div><p class="soft sm">Getallen in gram. Zet iets op 0 om het weg te laten.</p><button class="pri wide" data-a="plateAdd">Toevoegen aan ${esc(mName(V.date,V.meal).toLowerCase())}</button>`);
 }
 /* ---------- Vaste maaltijd ---------- */
@@ -654,7 +654,7 @@ function tplSheet(id){
 }
 const setTpl=fn=>{const m=copy(S.meals[V.tid]);fn(m);put('meals/'+V.tid,m)};
 /* ---------- Acties ---------- */
-const DO={...ROW,...REPORT,...MICDO,...REST,...CHECK,...SUP,...GROF,...WEEK,...MENU,
+const DO={...ROW,...REPORT,...MICDO,...REST,...CHECK,...SUP,...GROF,...ZEKER,...WEEK,...MENU,
 tabGo:e=>go(e.id,{tpl:null,q:'',off:null,...(e.id==='diary'?{date:today()}:{})}),go:e=>go(e.id,e.id==='plate'&&!V.sh?{sh:{}}:{}),
 back(){const f=V.from;V.sh={};if(V.v==='sup')return supBack();if(V.v==='shop')return go('menu');if(V.v==='menu')return go('home');if(V.v==='grof')return go(f==='add'?'add':f==='home'?'home':'diary');if(V.v==='week')return go(V.wf==='report'||V.wf==='diary'?'diary':'home');if(V.v==='report'&&f==='week')return go('week');if(V.v==='food'&&V.after)return go('add');if(V.v==='plan')return go('home');if(V.v==='cmp')return go(f==='diary'?f:'home');if(V.v==='add')return V.tpl&&V.tb?.tid===V.tpl?tplBack():V.tpl?go('foods',{tpl:null}):go('diary');if(V.v==='plate')return go('add');if(V.v==='label')return go('food');if(V.v==='report')return go(V.rf==='home'?'home':'diary');if(V.v==='nuts')return V.nr?go('report'):go(V.nd?'diary':'home');if(V.v==='food')return go(f==='diary'||f==='add'||f==='report'?f:'foods');go('home')},
 close:()=>closeSheet(),undo(){undo?.();undo=null;$('#toast').textContent=''},yes(){const y=V.yes;closeSheet(true);y();hist()},
@@ -725,7 +725,7 @@ async micro(){const d=V.d;if(!d.n||d.v.kcal==null)return toast('Vul eerst de naa
 async ask(e){const job=e.id,shots=['front','table','ingr','p1','p2'].map(k=>V.sh[k]).filter(Boolean);V.busy=true;V.err='';render();try{const o=await askAi(job,shots,job==='plate'&&V.desc?'Beschrijving van de gebruiker: '+V.desc:'');V.busy=false;if(V.v===job){render();answer(job,o)}}catch(x){V.busy=false;V.err=x.message;if(V.v===job)render()}},
 async share(e){const L=Object.values(V.sh).filter(Boolean),t=manual(e.id,e.id==='plate'&&V.desc?'Beschrijving van de gebruiker: '+V.desc:'');try{await navigator.clipboard.writeText(t)}catch{return toast('Kopiëren lukte niet.')}if(!L.length)return toast('Opdracht gekopieerd. Plak hem in de Claude-app.');try{const files=await Promise.all(L.map(async(u,i)=>new File([await(await fetchData(u))],`foto-${i+1}.jpg`,{type:'image/jpeg'})));if(navigator.canShare?.({files}))await navigator.share({files});else toast('Opdracht gekopieerd. Voeg de foto’s zelf toe in Claude.')}catch(x){if(x.name!=='AbortError')toast('Opdracht gekopieerd. Delen lukte niet, voeg de foto’s zelf toe in Claude.')}},
 paste(e){try{answer(e.id,parse(e.id,$('#paste').value))}catch(x){$('#amsg').textContent=x.message}},
-plateAdd(){const o=V.pl,L=o.onderdelen.filter(i=>i.gram>0).map(i=>{const v=clean(i.waarden),x={id:'a'+uid(),n:i.naam,b:'',v,e:allEst(v),es:[`een foto of beschrijving (${who()})`],p:[],s:'schatting van '+who()};put('foods/'+x.id,x);return{f:x.id,g:+i.gram}});if(!L.length)return toast('Er is niets om toe te voegen.');const u=addItems(L.length>1?L.map(i=>({...i,r:'n',rn:o.gerecht||'Maaltijd van foto'})):L);V.desc='';V.sh={};const t=V.tpl;go(t?'foods':'diary');toast(`${o.gerecht||'Maaltijd'} toegevoegd`,u)},
+plateAdd(){const o=V.pl,L=o.onderdelen.filter(i=>i.gram>0).map(i=>{const v=clean(i.waarden),x={id:'a'+uid(),n:i.naam,b:'',v,e:allEst(v),es:[`een foto of beschrijving (${who()})`],p:[],s:'schatting van '+who(),...(o.marge_procent>0?{mk:Math.round(o.marge_procent)}:{})};put('foods/'+x.id,x);return{f:x.id,g:+i.gram}});if(!L.length)return toast('Er is niets om toe te voegen.');const u=addItems(L.length>1?L.map(i=>({...i,r:'n',rn:o.gerecht||'Maaltijd van foto'})):L);V.desc='';V.sh={};const t=V.tpl;go(t?'foods':'diary');toast(`${o.gerecht||'Maaltijd'} toegevoegd`,u)},
 tab(e){V.tab=e.id;render()},
 newTpl(){const id=uid();put('meals/'+id,{name:'Nieuwe maaltijd',items:[],rep:{on:false,days:[0,1,2,3,4,5,6],meal:slot('')}});render();V.tb=null;tplSheet(id)},
 tpl(e){V.tb=null;tplSheet(e.id)},tplDel(e){setTpl(m=>m.items.splice(+e.n,1));tplSheet(V.tid)},tplAdd:()=>go('add',{grp:null,tpl:V.tid,q:'',off:null}),

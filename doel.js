@@ -22,7 +22,7 @@ function trend(p,noise=0){
    Voor dagen in deze app geldt wat je invulde; een dag die ver onder je normale inname ligt, telt niet mee. */
 function intake(from){
   const H=Object.fromEntries(serie('kcal_in').filter(x=>x[1]!=null)),L=[];
-  for(let d=from;d<today();d=plus(d,1)){const o=S.days[d],own=o?.items.length&&o.src!=='cron',v=own?total(o.items).kc:H[d]??(o?.items.length?total(o.items).kc:null);if(v)L.push({d,v,ok:!own&&H[d]!=null})}
+  for(let d=from;d<today();d=plus(d,1)){const o=S.days[d],own=o?.items.length&&o.src!=='cron',z=own?kcalWeigh(kcalRange(o.items)):null,v=own?z.v:H[d]??(o?.items.length?total(o.items).kc:null);if(v)L.push({d,v,w:own?z.w:1,h:own?kcalRange(o.items).h:0,ok:!own&&H[d]!=null})}
   const m=median(L.map(x=>x.v));return L.filter(x=>x.ok||x.v>=m*.65);
 }
 /* Onderhoud = wat je at min wat je gewicht liet zien (7.700 kcal per kg). */
@@ -30,8 +30,10 @@ function energy(start){
   const marks=(HEALTH?.marks||[]).filter(d=>d<=today()),from=[plus(today(),-28),marks.at(-1)||'',start?plus(start,5):''].sort().pop();
   const w=serie('weight').filter(([d,v])=>v!=null&&d>=from),t=trend(w.map(([d,v])=>[nday(d),v])),I=intake(from);
   if(!t||t.n<8||t.span<13||I.length<10)return null;
-  const v=I.map(x=>x.v),m=mean(v),sd=Math.sqrt(mean(v.map(x=>(x-m)**2)));
-  return{kcal:m-t.b*7700,err:Math.hypot(t.se*7700,sd/Math.sqrt(v.length)),intake:m,n:v.length,week:t.b*7};
+  const W=I.reduce((a,x)=>a+x.w,0);if(W<8)return null;
+  const wm=g=>I.reduce((a,x)=>a+x.w*g(x),0)/W,m=wm(x=>x.v),sd=Math.sqrt(wm(x=>(x.v-m)**2));
+  /* Schattingen kunnen allemaal dezelfde kant op afwijken, dus hun marge middelt niet uit. */
+  return{kcal:m-t.b*7700,err:Math.hypot(t.se*7700,sd/Math.sqrt(W),wm(x=>x.h)/2),intake:m,n:I.length,est:I.filter(x=>x.w<.9).length,week:t.b*7};
 }
 /* Kracht: geschat maximum per oefening en uitvoering over 12 weken, in procent per maand. */
 function lifts(){
@@ -140,7 +142,7 @@ function reasons(){
   else if(a.ph==='bulk')R.push([`Je vetpercentage is laag: ${f(fat,1)}%`,`Tot ongeveer ${b(GRENS.bulkVan)}% heb je ruimte om aan te komen. Cutten zou je nu vooral kracht en spiermassa kosten.${a.robust?' Ook als je weegschaal er 3 punten naast zit, blijft dit advies gelijk.':''}`]);
   else if(a.ph==='cut')R.push([`Je vetpercentage is ${f(fat,1)}%`,`Eerst terug naar ongeveer ${b(GRENS.cutTot)}% geeft je daarna een lange periode om te bulken.${a.robust?'':' Je zit dicht bij een grens, dus dit is geen hard advies.'}`]);
   else R.push([`Je vetpercentage is ${f(fat,1)}%`,a.rest?'Je cut duurt lang genoeg of kost je kracht. Eet twee weken op onderhoud en ga dan verder.':'Je zit in het midden en wordt op onderhoud nog sterker. Dan is aankomen of afvallen nu niet nodig.']);
-  if(e){const w=e.week/(weight()||80)*100;R.push([Math.abs(w)<.12?'Je gewicht staat stil':w>0?'Je komt aan':'Je valt af',`${sgn(e.week,2)} kg per week over de laatste weken, bij gemiddeld ${f(e.intake,0)} kcal per dag.${a.ph==='bulk'&&w<.12?' Zonder overschot groei je op jouw niveau maar langzaam.':''}`])}
+  if(e){const w=e.week/(weight()||80)*100;R.push([Math.abs(w)<.12?'Je gewicht staat stil':w>0?'Je komt aan':'Je valt af',`${sgn(e.week,2)} kg per week over de laatste weken, bij gemiddeld ${f(e.intake,0)} kcal per dag.${e.est?` ${e.est===1?'Eén dag is':e.est+' dagen zijn'} deels geschat en ${e.est===1?'telt':'tellen'} minder zwaar mee.`:''}${a.ph==='bulk'&&w<.12?' Zonder overschot groei je op jouw niveau maar langzaam.':''}`])}
   if(L)R.push([L.s>0?'Je wordt sterker':L.s<0?'Je kracht loopt terug':'Je kracht is wisselend',`Over 12 weken gaan ${L.up} van de ${L.n} oefeningen vooruit, ${L.down} achteruit en staan er ${L.n-L.up-L.down} stil.${a.ph==='bulk'?L.s>0?' Een klein overschot is dan genoeg.':' Daarom krijg je een iets groter overschot.':a.ph==='cut'&&L.s<0?' Daarom gaat het afvallen rustiger.':''}`]);
   if(a.ready!=null&&a.ready<50)R.push(['Je herstel is matig',`Je herstelscore was de laatste twee weken gemiddeld ${f(a.ready,0)} van 100. ${a.ph==='cut'?'Let op dat je tekort niet te groot wordt.':'Meer koolhydraten helpen, maar slaap en rust tellen zwaarder.'}`]);
   return R;

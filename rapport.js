@@ -32,7 +32,7 @@ function reportView(){
   const part=open||!full,{good,less}=dayPoints(t,part),u=usualBefore(d);
   /* Een score zegt pas iets als er genoeg is ingevuld. */
   if(full)h+=`<div class="score"><div class="big">${sc.all??'–'}</div><p><b>${cap(word(sc.all))}</b><br><span class="soft sm">van de 100 voor voedingsstoffen${part?', op basis van wat er nu staat':''}. Je calorieën staan hieronder.</span></p></div>`;
-  h+=`<div class="row"><span class="num g" style="text-align:left">${f(t.v.kcal,0)} / ${f(goal('kcal'),0)} kcal</span><span class="soft sm">${left(t.v.kcal)}</span></div>${bar(t.v.kcal/goal('kcal'),tonePlan('kcal',t.v.kcal,part))}${macros(t.v,part)}${KLEUR}`;
+  h+=`<div class="row"><span class="num g" style="text-align:left">${f(t.v.kcal,0)} / ${f(goal('kcal'),0)} kcal</span><span class="soft sm">${left(t.v.kcal)}</span></div>${bar(t.v.kcal/goal('kcal'),tonePlan('kcal',t.v.kcal,part))}${macros(t.v,part)}${zekerLine(day(d).items,d)}${KLEUR}`;
   if(u&&!part){const dk=t.v.kcal-u.v.kcal,dp=t.v.prot-u.v.prot,w=(n,e)=>Math.abs(n)<1?`evenveel ${e}`:`${f(Math.abs(n),0)} ${e} ${n>0?'meer':'minder'}`;h+=`<p class="soft sm" style="margin-top:12px">Vergeleken met je ${u.days.length} volledige dagen ervoor: ${w(dk,'kcal')} en ${w(dp,'g eiwit')}.</p>`}
   const ul=(n,L)=>L.length?`<h2>${n}</h2><div class="tip"><ul style="margin:0">${L.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:'';
   h+=ul(part?'Wat gaat goed':'Wat ging goed',good)+ul(part?'Let hierop':'Wat kon beter',less);
