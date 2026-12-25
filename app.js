@@ -43,8 +43,11 @@ const food=id=>S.foods[id]||pool().find(x=>x.id===id);
 const pool=()=>NEVO.length?BASIS.concat(NEVO):BASIS;
 /* Een product dat je gebruikt, wordt een eigen kopie. Zo blijft je dagboek kloppen als de lijst verandert. */
 const keep=x=>{if(!S.foods[x.id]||S.foods[x.id].hide){const{hide,t,...r}=copy(x);put('foods/'+x.id,r)}return x.id};
+/* De dag waarvoor de doelen gelden. Zonder keuze is dat vandaag; tijdens een proef kan een andere dag een ander doel hebben. */
+let goalDay=null;
+const onDay=(d,fn)=>{const o=goalDay;goalDay=d;try{return fn()}finally{goalDay=o}};
 const goal=k=>{
-  const c=C();if(['kcal','prot','fat','carb'].includes(k)&&planOn())return c.plan[k];
+  const c=C();if(['kcal','prot','fat','carb'].includes(k)&&planOn())return(trialOn(goalDay||today())?c.trial:c.plan)[k];
   if(k==='kcal')return c.kcal;
   if(k==='prot')return c.prot||(c.kg?c.kg*1.8:c.kcal*.2/4);
   if(k==='fat')return c.fat||c.kcal*.3/9;
@@ -375,7 +378,7 @@ cmp:()=>cmpView(),
 home(){
   const t=total(day(today()).items),c=C();
   let h=`<div class="hero"><div class="top"><h1 style="font-size:26px">Vandaag</h1><button class="bare" data-a="go" data-id="settings">Instellingen</button></div><div class="big">${f(t.v.kcal,0)}<span style="font-size:24px"> / ${f(goal('kcal'),0)} kcal</span></div><p>${left(t.v.kcal)}</p>${macros(t.v,true)}<div class="go"><button data-a="add">Eten toevoegen</button><button data-a="scan">Scan barcode</button></div></div>`;
-  h+=restCard()+menuCard()+planCard()+weekCard()+reportCard()+cmpCard(cmpDays().find(d=>d<today())||cmpDays()[0]);
+  h+=trialCard()+restCard()+menuCard()+planCard()+weekCard()+reportCard()+cmpCard(cmpDays().find(d=>d<today())||cmpDays()[0]);
   if(!c.setup)h+=`<div class="note" style="margin-top:16px">Vul eerst je geboortedatum${weight()?'':', gewicht'} en geslacht in. Daarna rekent de app je calorieën en macro’s uit.<br><button data-a="go" data-id="settings">Invullen</button></div>`;
   else if(!LINK.get())h+=`<div class="note" style="margin-top:16px">Je dagboek staat nu alleen op dit toestel. Met Google Drive krijg je een back-up en komen je gewicht en vetpercentage vanzelf binnen.<br><button data-a="go" data-id="settings">Google Drive aanzetten</button></div>`;
   if(ask)h+=`<div class="note" style="margin-top:16px">Dit toestel en Google Drive verschillen. Kies welke gegevens je wilt houden, dan blijven je toestellen daarna vanzelf gelijk.<br><button data-a="sendNow">Kiezen</button></div>`;
@@ -457,7 +460,7 @@ settings(){
   <div class="two"><label>Geboortedatum<input type="date" data-c="dob" max="${today()}" value="${c.dob||''}"></label><label>Geslacht<select data-c="cfg" data-k="sex"><option value="">Kies</option><option value="m" ${c.sex==='m'?'selected':''}>Man</option><option value="v" ${c.sex==='v'?'selected':''}>Vrouw</option></select></label></div>
   ${recent('weight',7)!=null?`<p>Gewicht ${f(weight(),1)} kg${recent('body_fat',14)!=null?` en vetpercentage ${f(fatPct(),1)}%`:''}, uit je health dashboard (tot en met ${stamp()}).</p>`:`<div class="two">${cfgIn('kg','Gewicht (kg)')}${cfgIn('bf','Vetpercentage')}</div><p class="soft sm">Koppel hieronder je Google Drive, dan komen gewicht en vetpercentage vanzelf uit je health dashboard.</p>`}
   ${healthErr?`<p class="sm">${esc(healthErr)}</p>`:''}
-  ${c.phase==='self'?`<div class="two">${cfgIn('kcal','Calorieën per dag')}</div><div class="mac" style="margin-top:4px">${['prot','carb','fat'].map(k=>cfgIn(k,SK[k].n+' (g)',f(goal(k),0))).join('')}</div>`:c.plan?`<p>Doel: ${FASE[c.plan.ph]} op ${f(c.plan.kcal,0)} kcal, met ${f(c.plan.prot,0)} g eiwit, ${f(c.plan.carb,0)} g koolhydraten en ${f(c.plan.fat,0)} g vet.</p>`:''}
+  ${c.phase==='self'?`<div class="two">${cfgIn('kcal','Calorieën per dag')}</div><div class="mac" style="margin-top:4px">${['prot','carb','fat'].map(k=>cfgIn(k,SK[k].n+' (g)',f(goal(k),0))).join('')}</div>`:c.plan?`<p>Doel: ${FASE[c.plan.ph]} op ${f(goal('kcal'),0)} kcal, met ${f(goal('prot'),0)} g eiwit, ${f(goal('carb'),0)} g koolhydraten en ${f(goal('fat'),0)} g vet.</p>`:''}
   <button class="wide" data-a="go" data-id="plan">Doel en advies bekijken</button>
   <h2>Maaltijden op een dag</h2><ul class="list">${c.meals.filter(m=>!m.off).map((m,i,a)=>`<li class="row" style="padding:6px 0"><input class="g" aria-label="Naam" data-c="mealName" data-id="${m.id}" value="${esc(m.name)}"><button data-a="mealUp" data-id="${m.id}" ${i?'':'disabled'} aria-label="Omhoog">↑</button><button data-a="mealOff" data-id="${m.id}" ${a.length>1?'':'disabled'} aria-label="Verwijderen">×</button></li>`).join('')}</ul><button class="wide" data-a="mealNew">Maaltijd erbij</button>
   <h2>Foto’s laten schatten</h2>${GKEY.get()?'<p>Gemini staat aan. Dat is gratis, met een limiet per dag. Je sleutel blijft op dit toestel.</p><button class="wide" data-a="gkeyDel">Gemini-sleutel verwijderen</button>':`<p>Met een gratis sleutel van Google leest Gemini je etiketten en schat het wat er op je bord ligt.</p><ol class="steps"><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> en log in met je Google-account.</li><li>Tik op Create API key en kopieer de sleutel. Zet geen betaling aan, dan blijft het gratis.</li><li>Plak de sleutel hieronder. Hij blijft op dit toestel en gaat niet mee in de back-up.</li></ol><label>Gemini-sleutel<input id="gkey" type="password" autocomplete="off"></label><p id="gmsg" class="sm" role="status"></p><button class="pri wide" data-a="gkeySet">Sleutel controleren en bewaren</button>`}
@@ -502,7 +505,7 @@ function chart(){
 const TABS=[['home','Overzicht'],['diary','Dagboek'],['foods','Producten']];
 let leaving=false;
 function render(top){
-  const y=scrollY;$('#view').innerHTML=VIEW[V.v]();
+  const y=scrollY;$('#view').innerHTML=onDay({diary:V.date,report:V.rd,nuts:V.nd,week:V.wm}[V.v]||null,()=>VIEW[V.v]());
   const main={report:V.rf==='home'?'home':'diary',add:V.tpl?'foods':'diary',plate:'diary',settings:'home',plan:'home',cmp:V.from==='diary'?'diary':'home',nuts:V.nd?'diary':'home',week:'home',menu:'home',shop:'home',grof:'diary',sup:'foods',food:'foods',label:'foods'}[V.v]||V.v;
   $('#nav div').innerHTML=TABS.map(([id,l])=>`<button data-a="tabGo" data-id="${id}" ${id===main?'aria-current="page"':''}>${l}</button>`).join('');
   scrollTo(0,top?0:y);hist();
@@ -692,7 +695,8 @@ adjSplit(){const u=adjStore(L=>L.map(({r,rn,ri,...i})=>i));closeSheet(true);rend
 adjRemove(){const u=adjStore(()=>[]);closeSheet(true);render();toast(G.name+' verwijderd',u)},
 fav(e,b){const id=keep(A.x),on=!S.foods[id].fav,x=copy(S.foods[id]);if(on)x.fav=1;else delete x.fav;put('foods/'+id,x);b.textContent=on?'★':'☆';b.setAttribute('aria-pressed',on);if(V.v==='add'&&$('#res'))$('#res').innerHTML=results()},
 favAdd(e){const x=food(e.id),u=addItems([{f:keep(x),...lastAmt(x)}]);if(V.grp){const id=V.grp.r;V.grp=null;go('diary');return adjust(id)}render();toast(x.n+' toegevoegd',u)},
-phase(e){const c=C();if(e.id==='self'&&c.plan)for(const k of['kcal','prot','fat','carb'])c[k]=c.plan[k];c.phase=e.id;if(e.id==='self'){c.setup=!!(c.sex&&ageNow());saveCfg()}else{plan(true);saveCfg()}render()},
+phase(e){const c=C();if(e.id==='self'&&c.plan)for(const k of['kcal','prot','fat','carb'])c[k]=goal(k);c.phase=e.id;if(e.id==='self'){c.setup=!!(c.sex&&ageNow());saveCfg()}else{plan(true);saveCfg()}render()},
+trialSet(e){const o=copy(C().trial);C().trial={...o,off:+e.n};saveCfg();render();toast(+e.n?'Proef gestopt':'Proef loopt weer',()=>{C().trial=o;saveCfg();render()})},
 replan(){plan(true);render();syncHealth(true);toast('Opnieuw berekend')},
 copyEntry:()=>copySheet(A.x.n+' kopiëren',[A.entry]),
 editA:()=>editFood(A.x,{after:!A.entry&&V.v==='add'}),

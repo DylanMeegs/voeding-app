@@ -38,7 +38,7 @@ function fitDinner(r,want){
   return best;
 }
 const wantDinner=left=>({kcal:Math.max(500,left.kcal<=800?left.kcal:Math.min(1100,Math.max(750,left.kcal-650))),prot:Math.min(65,Math.max(25,left.prot*.85)),fat:Math.max(10,left.fat*.8)});
-const goalV=()=>Object.fromEntries(['kcal','prot','carb','fat'].map(k=>[k,goal(k)]));
+const goalV=d=>onDay(d,()=>Object.fromEntries(['kcal','prot','carb','fat'].map(k=>[k,goal(k)])));
 const minus=(a,b)=>Object.fromEntries(Object.keys(a).map(k=>[k,a[k]-(b[k]||0)]));
 function pickDinner(d,left,used,prev,no){
   const want=wantDinner(left),wk=wd(d)<5,cnt={};for(const id of used){const r=recipe(id);if(r?.kind)cnt[r.kind]=(cnt[r.kind]||0)+1}
@@ -68,7 +68,7 @@ function pickLunch(d,left,used){
   const c=h=>used.filter(id=>id===h.id).length+Math.random()*.8,h=L.map(h=>({h,c:c(h)})).sort((a,b)=>a.c-b.c)[0]?.h;return h?{id:h.id,it:snScale(h,k)}:null;
 }
 const eats=d=>fixedItems(d).some(i=>i.m===dinSlot()&&kcalOf(i)>0);
-const dayLeft=d=>minus(goalV(),itemsV(fixedItems(d)));
+const dayLeft=d=>minus(goalV(d),itemsV(fixedItems(d)));
 /* Is dit avondeten de dag ervoor al meegekookt? */
 const isRest=d=>{const m=menuOf(),x=m.days[d]?.din,y=m.days[plus(d,-1)]?.din;return!!(x?.rest&&y&&!y.rest&&y.id===x.id)};
 /* Maakt nieuwe dagen vanaf morgen. Dagen die al in je dagboek staan, blijven zoals ze zijn. */
@@ -104,7 +104,7 @@ const gText=g=>g>=1000?f(g/1000,1)+' kg':f(g<30?Math.round(g):Math.round(g/5)*5,
 /* ---------- Schermen ---------- */
 function menuView(){
   const m=menuOf(),D=menuDays(),pers=m.pers||1,open=D.filter(d=>d>=today()&&!dayFull(d)&&(m.days[d].din||m.days[d].sn.length));
-  let h=back('Weekmenu')+`<p class="soft">Avondeten en tussendoortjes die passen bij je doel van ${f(goal('kcal'),0)} kcal. Je vaste maaltijden en wat je al hebt gepland, zijn meegeteld.</p>`;
+  let h=back('Weekmenu')+`<p class="soft">Avondeten en tussendoortjes die passen bij je doel van ${f(goal('kcal'),0)} kcal${C().trial&&planOn()&&trialNext()?` (vanaf ${dname(C().trial.from,{weekday:'long',day:'numeric',month:'long'}).toLowerCase()} ${f(C().trial.kcal,0)} kcal)`:''}. Je vaste maaltijden en wat je al hebt gepland, zijn meegeteld.</p>`;
   h+=`<details class="mset" ${D.length&&!V.ms?'':'open'}><summary>${D.length?'Nieuw menu of voorkeuren':'Voorkeuren'}</summary><p class="sm" style="margin:10px 0 6px">Hoeveel dagen, vanaf morgen?</p><div class="chips" role="group" aria-label="Aantal dagen">${[3,5,7].map(n=>`<button data-a="mnN" data-n="${n}" aria-pressed="${(m.n||7)===n}">${n} dagen</button>`).join('')}</div>
   <p class="sm" style="margin:12px 0 6px">Voor hoeveel mensen kook je avondeten?</p><div class="chips" role="group" aria-label="Aantal personen">${[1,2,3,4].map(n=>`<button data-a="mnP" data-n="${n}" aria-pressed="${pers===n}">${n}</button>`).join('')}</div>
   <p class="sm" style="margin:12px 0 6px">Hoe vaak wil je koken?</p><div class="chips" role="group" aria-label="Hoe vaak koken">${[[1,'Elke dag'],[2,'Eén keer voor twee dagen']].map(([n,l])=>`<button data-a="mnC" data-n="${n}" aria-pressed="${(m.cook||1)===n}">${l}</button>`).join('')}</div>

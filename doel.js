@@ -71,6 +71,7 @@ function split(ph,kcal,kg){const prot=Math.round(EIWIT[ph]*kg/5)*5,fat=Math.roun
 /* Rekent één keer per week opnieuw, of meteen als je doel verandert. Per week schuift je onderhoud hooguit 150 kcal, zodat vocht je doel niet laat springen. */
 function plan(force){
   const c=C();if(c.phase==='self'){return}
+  if(makeTrial())saveCfg();
   const kg=weight();if(!kg||!c.sex||!ageNow())return;
   const p=c.plan,t=today(),a=advice(),chosen=FASE[c.phase]?c.phase:null,due=!p||force||t>=plus(p.at,7);
   const ph=chosen||(due||p.chosen?a.ph:p.ph),sw=p&&p.ph!==ph,e=energy(p?.sw&&p.src==='data'?p.start:null);
@@ -83,7 +84,42 @@ function plan(force){
   else{tdee=kg*36;src='formule'}
   const r=rate(ph,a),kcal=Math.max(c.sex==='v'?1300:1700,Math.round((tdee+r*kg/100*1100)/50)*50);
   c.plan={at:t,mv:2,ph,start:sw||!p?t:p.start,sw:sw||!p&&ph!=='main'?1:p?.sw||0,rest:!chosen&&a.rest?1:0,chosen:chosen?1:0,src,tdee:Math.round(tdee),err:err&&Math.round(err),kg:+kg.toFixed(1),rate:r,was:p&&p.kcal!==kcal?p.kcal:p?.kcal===kcal?null:p?.was??null,kcal,...split(ph,kcal,kg)};
-  c.setup=true;saveCfg();
+  c.setup=true;makeTrial();saveCfg();
+}
+/* ---------- Proef: een vaste periode iets meer eten ----------
+   Het doel is wat je in de maanden ervoor echt at plus een vast aantal kcal. Het staat de hele proef vast, dus de wekelijkse berekening
+   schuift het niet op. Eiwit en vet blijven gelijk; de rest komt uit koolhydraten. De proef geldt alleen zolang je doel bulken is. */
+const PROEF={from:'2026-12-28',to:'2027-02-21',since:'2026-11-01',until:'2026-12-24',add:200};
+function makeTrial(){
+  const c=C();if(c.trial||today()>PROEF.to||c.plan?.ph!=='bulk')return false;
+  const v=serie('kcal_in').filter(([d,x])=>x>0&&d>=PROEF.since&&d<=PROEF.until).map(x=>x[1]);if(v.length<40)return false;
+  const base=Math.round(mean(v)),kcal=Math.round((base+PROEF.add)/50)*50,{prot,fat}=c.plan;
+  c.trial={from:PROEF.from,to:PROEF.to,add:PROEF.add,base,kcal,prot,fat,carb:Math.round((kcal-prot*4-fat*9)/4)};return true;
+}
+const trialLive=()=>{const t=C().trial;return t&&!t.off&&C().phase!=='self'&&C().plan?.ph==='bulk'?t:null};
+const trialOn=d=>{const t=trialLive();return!!t&&d>=t.from&&d<=t.to};
+const trialNext=()=>{const t=trialLive();return!!t&&today()<t.from};
+/* Kilo's per week vanaf de derde week. Daarvoor telt extra vocht nog te veel mee. */
+function trialPace(){
+  const t=trialLive();if(!t||!trialOn(today()))return null;
+  const w=trend(serie('weight').filter(([d,v])=>v!=null&&d>=[plus(t.from,14),plus(today(),-28)].sort().pop()).map(([d,v])=>[nday(d),v]));
+  return w&&w.n>=8&&w.span>=10&&w.se*7<.2?w.b*7:null;
+}
+const dlong=d=>dname(d,{day:'numeric',month:'long'}).toLowerCase();
+const trialFast=()=>trialPace()>.3;
+const trialCard=()=>{
+  const t=trialLive();if(!t)return'';
+  if(trialFast())return`<button class="adv" data-a="go" data-id="plan"><small>Je proef met extra eten</small><b>Je komt te snel aan</b><span class="sm">${sgn(trialPace(),2)} kg per week. De afspraak was hooguit 0,3. Tik om de proef te stoppen.</span></button>`;
+  if(today()>t.to&&today()<=plus(t.to,14))return`<button class="adv" data-a="go" data-id="plan"><small>Je proef met extra eten</small><b>De 8 weken zijn voorbij</b><span class="sm">Vraag Claude om je kracht en gewicht met de weken ervoor te vergelijken.</span></button>`;
+  return'';
+};
+function trialView(){
+  const t=C().trial;if(!t||C().phase==='self'||C().plan?.ph!=='bulk'||today()>plus(t.to,14))return'';
+  const btn=(n,l)=>`<button class="wide" style="margin-top:10px" data-a="trialSet" data-n="${n}">${l}</button>`,pace=trialPace();
+  if(t.off)return today()>t.to?'':`<h2>Proef gestopt</h2><p>Je doel volgt weer de gewone berekening.</p>${btn(0,'Proef weer aanzetten')}`;
+  const wk=Math.floor((nday(today())-nday(t.from))/7)+1;
+  return`<h2>Proef: 8 weken meer eten</h2><p>${today()<t.from?`Begint op ${dlong(t.from)} en loopt tot en met ${dlong(t.to)}.`:today()>t.to?`Afgelopen op ${dlong(t.to)}.`:`Week ${wk} van 8, tot en met ${dlong(t.to)}.`} Je doel is dan elke dag ${f(t.kcal,0)} kcal: ongeveer ${f(t.add,0)} meer dan de ${f(t.base,0)} kcal die je sinds ${dlong(PROEF.since)} gemiddeld at. Dat wordt ${f(t.carb,0)} g koolhydraten, met ${f(t.prot,0)} g eiwit en ${f(t.fat,0)} g vet zoals nu.</p>
+  <p style="margin-top:8px">${pace==null?'Vanaf de derde week houdt de app je gewicht in de gaten. Gaat er meer dan 0,3 kg per week bij, dan raadt hij aan te stoppen.':pace>.3?`<b>Je komt ${f(pace,2)} kg per week aan. Dat is meer dan 0,3, dus stop met de extra calorieën.</b>`:`Je gewicht verandert nu met ${sgn(pace,2)} kg per week. Dat blijft onder de grens van 0,3.`}</p>${today()<=t.to?btn(1,'Proef stoppen'):''}`;
 }
 const planOn=()=>C().phase!=='self'&&!!C().plan;
 /* Haalt nieuwe cijfers op via je eigen koppeling, hooguit eens per 3 uur. */
@@ -110,7 +146,7 @@ function reasons(){
   return R;
 }
 const uitleg=p=>`Je onderhoud is ongeveer ${f(p.tdee,0)} kcal${p.err?` (${f(Math.max(50,Math.round(p.err/10)*10),0)} meer of minder)`:p.src==='formule'?', een ruwe schatting uit je gewicht':''}. ${p.rate?`Voor ${sgn(p.rate,1)}% per week (${sgn(p.rate*p.kg/100,2)} kg) komt daar ${f(Math.abs(p.kcal-p.tdee),0)} kcal ${p.rate>0?'bij':'af'}.`:'Daar blijf je op zitten.'}`;
-const planCard=()=>{const c=C(),a=advice();if(!planOn())return'';const p=c.plan;return`<button class="adv" data-a="go" data-id="plan"><small>${p.chosen?'Jouw keuze':'Mijn advies'}</small><b>${cap(FASE[p.ph])} op ${f(p.kcal,0)} kcal</b><span class="sm">${p.chosen&&a.ph!==p.ph?`Let op: ik raad ${FASE[a.ph]} aan. `:reasons().slice(0,1).map(r=>r[0]+'. ').join('')}Bekijk waarom.</span></button>`};
+const planCard=()=>{const c=C(),a=advice();if(!planOn())return'';const p=c.plan;return`<button class="adv" data-a="go" data-id="plan"><small>${p.chosen?'Jouw keuze':'Mijn advies'}</small><b>${cap(FASE[p.ph])} op ${f(goal('kcal'),0)} kcal</b><span class="sm">${trialNext()?`Vanaf ${dlong(c.trial.from)} ${f(c.trial.kcal,0)} kcal, 8 weken lang. `:trialOn(today())?`Proef tot en met ${dlong(c.trial.to)}. `:''}${p.chosen&&a.ph!==p.ph?`Let op: ik raad ${FASE[a.ph]} aan. `:reasons().slice(0,1).map(r=>r[0]+'. ').join('')}Bekijk waarom.</span></button>`};
 const planView=()=>{
   const c=C(),p=c.plan,a=advice(),self=c.phase==='self';
   let h=back('Jouw doel');
@@ -119,7 +155,7 @@ const planView=()=>{
   h+=reasons().map(([t,x])=>`<div class="tip" style="margin-top:8px"><b>${esc(t)}</b><span class="sm">${esc(x)}</span></div>`).join('');
   h+=`<h2>Waar wil je op sturen?</h2><div class="chips" style="flex-wrap:wrap" role="group" aria-label="Doel">${[['auto','Volg het advies'],['cut','Cutten'],['main','Onderhouden'],['bulk','Bulken'],['self','Zelf invullen']].map(([k,l])=>`<button data-a="phase" data-id="${k}" aria-pressed="${(c.phase||'auto')===k}">${l}</button>`).join('')}</div>`;
   if(self)return h+'<p style="margin-top:12px">Je calorieën en macro’s vul je zelf in bij Instellingen.</p><button class="wide" style="margin-top:12px" data-a="go" data-id="settings">Naar Instellingen</button>';
-  h+=`<h2>${f(p.kcal,0)} kcal per dag</h2><p>${uitleg(p)}${p.was?` Vorige keer was je doel ${f(p.was,0)} kcal.`:''}</p>
+  h+=trialView()+`<h2>${trialOn(today())?'Zonder proef: ':''}${f(p.kcal,0)} kcal per dag</h2><p>${uitleg(p)}${p.was?` Vorige keer was je doel ${f(p.was,0)} kcal.`:''}</p>
   <ul class="list" style="margin-top:10px">${[['prot','Eiwit',4,`${f(p.prot/p.kg,1)} gram per kg. Genoeg voor herstel${p.ph==='cut'?', en extra om spieren te houden tijdens het cutten':', meer levert weinig op'}.`],['fat','Vet',9,`${f(p.fat/p.kg,1)} gram per kg. Sporters houden meestal 0,6 tot 1 aan. Zo blijft er meer over voor koolhydraten.`],['carb','Koolhydraten',4,`${f(p.carb/p.kg,1)} gram per kg. Alles wat overblijft, als brandstof voor je training.`]].map(([k,n,q,x])=>`<li class="row" style="padding:10px 0"><span class="g"><b>${n}</b><br><span class="soft sm">${x}</span></span><span class="r"><b class="num">${f(p[k],0)} g</b><br><span class="soft sm">${f(p[k]*q/p.kcal*100,0)}%</span></span></li>`).join('')}</ul>
   <p style="margin-top:12px">${p.ph==='bulk'?`Je bulkt door tot je weegschaal ongeveer ${f(GRENS.bulkTot+a.off,0)}% vet aangeeft.`:p.ph==='cut'?`Je cut door tot ongeveer ${f(GRENS.cutTot+a.off,0)}% vet, met na 12 weken twee weken onderhoud.`:'Elke week kijk ik of een andere richting beter past.'} De app rekent elke week opnieuw. De volgende keer is ${dname(plus(p.at,7),{weekday:'long',day:'numeric',month:'long'}).toLowerCase()}.</p>
   <button class="wide" style="margin-top:12px" data-a="replan">Nu opnieuw berekenen</button>

@@ -47,7 +47,8 @@ function reportView(){
   return h+`<div class="tools" style="margin-top:28px"><button data-a="repNuts">Alle voedingsstoffen</button><button data-a="toDay" data-id="${d}">Naar het dagboek</button></div><p class="soft sm" style="margin-top:16px">Het rapport vergelijkt met je doelen van nu, ook bij oudere dagen. Eén dag onder een aanbeveling is geen tekort, kijk daarvoor naar je gemiddelde op Overzicht.</p>`;
 }
 /* Kaart op Overzicht met het rapport van gisteren. */
-function reportCard(){
+const reportCard=()=>onDay(plus(today(),-1),reportCardOf);
+function reportCardOf(){
   const y=plus(today(),-1);if(!logged(y))return'';const t=avg([y]),s=scores(t);
   return`<button class="adv" data-a="report" data-id="${y}"><small>Dagrapport van gisteren</small><b>${s.all==null?f(t.v.kcal,0)+' kcal':cap(word(s.all))+', '+s.all+' van de 100'}</b><span>${f(t.v.kcal,0)} van ${f(goal('kcal'),0)} kcal en ${f(t.v.prot,0)} g eiwit</span></button>`;
 }

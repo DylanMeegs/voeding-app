@@ -23,7 +23,7 @@ function weekPoints(m,L,t){
 }
 /* Hooguit drie dingen om volgende week te doen, het belangrijkste eerst. */
 function weekPlan(m,L,t,P){
-  const out=[],n=L.length,dk=goal('kcal')-t.v.kcal;
+  const out=[],n=L.length,dk=onDay(plus(m,7),()=>goal('kcal'))-t.v.kcal;
   if(weekDays(m).filter(d=>d<today()).length-n>=2)out.push('Vul meer dagen volledig in. Dan zegt je gemiddelde meer en klopt ook je calorieadvies beter.');
   if(Math.abs(dk)>goal('kcal')*.05)out.push(dk>0?`Eet ongeveer ${f(Math.round(dk/50)*50,0)} kcal per dag meer. Dat is bijvoorbeeld ${dk>350?'een extra eetmoment met havermout of brood':'een banaan en een paar rijstwafels'}.`:`Eet ongeveer ${f(Math.round(-dk/50)*50,0)} kcal per dag minder. Kijk eerst naar ${esc(contrib('kcal',t.items).filter(c=>!/\bei\b|egg|kip|chicken|skyr|kwark/i.test(c.x.n))[0]?.x.n||'je snacks')}, daar haalde je de meeste calorieën uit.`);
   if(P.pr<Math.ceil(n*.7))out.push(`Zet op dagen met weinig eiwit één portie extra klaar, zoals 250 g skyr of kwark. Dat is ongeveer 25 g eiwit.`);

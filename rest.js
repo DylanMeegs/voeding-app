@@ -13,7 +13,8 @@ const RSWEET=/banan|banaan|skyr|yog|kwark|pudding|milkshake|shake|\bwhey\b|choco
 const restHot=i=>RCOOK.test(i.x.n)&&!RFRESH.test(i.x.n);
 /* De dag waarvoor de ideeën zijn: vandaag, of een dag die je vooruit plant. */
 let restDay=null;
-function restLeft(d=restDay||today()){
+const restLeft=(d=restDay||today())=>onDay(d,()=>restLeftOn(d));
+function restLeftOn(d){
   const t=total(day(d).items),left={};for(const k of['kcal','prot','carb','fat'])left[k]=goal(k)-t.v[k];
   const max=left.kcal>900?700:left.kcal,s=max/left.kcal;
   /* Koolhydraten vullen op wat er na eiwit en vet aan calorieën overblijft. */
