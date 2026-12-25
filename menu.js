@@ -2,7 +2,7 @@
 /* ---------- Weekmenu en boodschappenlijst ----------
    Vult wat er per dag overblijft na je vaste maaltijden met avondeten en tussendoortjes, passend bij je calorieën en macro's.
    Bewaard in de instellingen (cfg.menu), zodat al je toestellen het hebben:
-   {days:{datum:{din:{id,it:[[product,gram]]}|null, sn:[{id,it}]}}, pers, no:[soorten], chk:{naam:1}, xtra:[{id,t}]}. */
+   {days:{datum:{din:{id,it:[[product,gram]],rest:1 als het de dag ervoor al is gekookt}|null, sn:[{id,it}]}}, pers, cook:2 bij koken voor twee dagen, no:[soorten], chk:{naam:1}, xtra:[{id,t}]}. */
 const MKIND={kip:'Kip',rund:'Rund',vis:'Vis',varken:'Varken',vega:'Vegetarisch'};
 const menuOf=()=>C().menu||{days:{},pers:1,no:[],chk:{},xtra:[]};
 const setMenu=fn=>{const m=copy(menuOf());fn(m);m.at=Date.now();C().menu=m;saveCfg()};
@@ -69,6 +69,8 @@ function pickLunch(d,left,used){
 }
 const eats=d=>fixedItems(d).some(i=>i.m===dinSlot()&&kcalOf(i)>0);
 const dayLeft=d=>minus(goalV(),itemsV(fixedItems(d)));
+/* Is dit avondeten de dag ervoor al meegekookt? */
+const isRest=d=>{const m=menuOf(),x=m.days[d]?.din,y=m.days[plus(d,-1)]?.din;return!!(x?.rest&&y&&!y.rest&&y.id===x.id)};
 /* Maakt nieuwe dagen vanaf morgen. Dagen die al in je dagboek staan, blijven zoals ze zijn. */
 function makeMenu(n){
   const old=menuOf(),days={},used=[],sUsed=[];let prev=null;
@@ -77,7 +79,7 @@ function makeMenu(n){
     if(placed(d,'din').length||placed(d,'sn0').length||placed(d,'sn1').length){days[d]=old.days[d]||{din:null,sn:[]}}
     else{
       let left=dayLeft(d),din=null;
-      if(!eats(d)&&left.kcal>=350){din=pickDinner(d,left,used,prev,old.no);left=minus(left,partV(din.it))}
+      if(!eats(d)&&left.kcal>=350){const y=days[plus(d,-1)]?.din;if(old.cook===2&&y&&!y.rest&&!placed(plus(d,-1),'din').length)din={id:y.id,it:fitDinner(recipe(y.id),wantDinner(left)).it,rest:1};else din=pickDinner(d,left,used,prev,old.no);left=minus(left,partV(din.it))}
       const l=pickLunch(d,left,sUsed);if(l)left=minus(left,partV(l.it));const sn=[...(l?[l]:[]),...pickSnacks(left,sUsed)];days[d]={din,sn};
     }
     const x=days[d];if(x.din){used.push(x.din.id);prev=recipe(x.din.id)}sUsed.push(...x.sn.map(s=>s.id));
@@ -105,6 +107,7 @@ function menuView(){
   let h=back('Weekmenu')+`<p class="soft">Avondeten en tussendoortjes die passen bij je doel van ${f(goal('kcal'),0)} kcal. Je vaste maaltijden en wat je al hebt gepland, zijn meegeteld.</p>`;
   h+=`<details class="mset" ${D.length&&!V.ms?'':'open'}><summary>${D.length?'Nieuw menu of voorkeuren':'Voorkeuren'}</summary><p class="sm" style="margin:10px 0 6px">Hoeveel dagen, vanaf morgen?</p><div class="chips" role="group" aria-label="Aantal dagen">${[3,5,7].map(n=>`<button data-a="mnN" data-n="${n}" aria-pressed="${(m.n||7)===n}">${n} dagen</button>`).join('')}</div>
   <p class="sm" style="margin:12px 0 6px">Voor hoeveel mensen kook je avondeten?</p><div class="chips" role="group" aria-label="Aantal personen">${[1,2,3,4].map(n=>`<button data-a="mnP" data-n="${n}" aria-pressed="${pers===n}">${n}</button>`).join('')}</div>
+  <p class="sm" style="margin:12px 0 6px">Hoe vaak wil je koken?</p><div class="chips" role="group" aria-label="Hoe vaak koken">${[[1,'Elke dag'],[2,'Eén keer voor twee dagen']].map(([n,l])=>`<button data-a="mnC" data-n="${n}" aria-pressed="${(m.cook||1)===n}">${l}</button>`).join('')}</div>
   <p class="sm" style="margin:12px 0 6px">Wat wil je eten?</p><div class="chips" role="group" aria-label="Soorten avondeten">${Object.entries(MKIND).map(([k,l])=>`<button data-a="mnK" data-id="${k}" aria-pressed="${!m.no.includes(k)}">${l}</button>`).join('')}</div>
   <button class="pri wide" style="margin-top:14px" data-a="mnMake">${D.length?'Nieuw menu maken':'Weekmenu maken'}</button></details>`;
   if(!D.length)return h;
@@ -114,18 +117,21 @@ function menuView(){
     const dv=pv('din',x.din),sv=x.sn.map((s,i)=>pv('sn'+i,s)),t=addV(itemsV(fx),...[dv,...sv].filter(Boolean));
     const row=(k,p,v,sub)=>{const r=recipe(p.id),n=placed(d,k)[0]?.rn||r?.n||'Gerecht';return`<li><button class="item" data-a="mnDish" data-id="${d}" data-k="${k}"><span><b>${esc(n)}</b><small>${sub}</small></span><span class="num">${f(v.kcal,0)}</span></button></li>`};
     h+=`<section class="mday"><header class="row"><h2 class="g">${cap(dname(d,{weekday:'long',day:'numeric',month:'short'}))}</h2>${full&&(x.din||x.sn.length)?'<span class="soft sm">In je dagboek</span>':x.din||x.sn.length?`<button data-a="mnDay" data-id="${d}">Zet in dagboek</button>`:''}</header>
-    <ul class="list">${x.sn.map((s,i)=>row('sn'+i,s,sv[i],isLun(s)?'Lunch':'Tussendoor')).join('')}${x.din?row('din',x.din,dv,`Avondeten${recipe(x.din.id)?.min?' · '+recipe(x.din.id).min+' minuten':''} · ${f(dv.prot,0)} g eiwit`):`<li><button class="item" data-a="mnPick" data-id="${d}"><span><b>${eats(d)?'Avondeten staat al in je dagboek':'Geen avondeten gepland'}</b><small>${eats(d)?'Tik om er toch iets bij te kiezen':'Tik om iets te kiezen'}</small></span></button></li>`}</ul>
+    <ul class="list">${x.sn.map((s,i)=>row('sn'+i,s,sv[i],isLun(s)?'Lunch':'Tussendoor')).join('')}${x.din?row('din',x.din,dv,`Avondeten${isRest(d)?' · al gekookt':recipe(x.din.id)?.min?' · '+recipe(x.din.id).min+' minuten':''} · ${f(dv.prot,0)} g eiwit`):`<li><button class="item" data-a="mnPick" data-id="${d}"><span><b>${eats(d)?'Avondeten staat al in je dagboek':'Geen avondeten gepland'}</b><small>${eats(d)?'Tik om er toch iets bij te kiezen':'Tik om iets te kiezen'}</small></span></button></li>`}</ul>
     <p class="soft sm" style="margin-top:6px">Hele dag: <b>${f(t.kcal,0)}</b> kcal · ${f(t.prot,0)} g eiwit · ${f(t.carb,0)} g koolhydraten · ${f(t.fat,0)} g vet</p></section>`;
   }
   return h+'<p class="soft sm" style="margin-top:16px">Alle gewichten zijn voor jou alleen, behalve in het recept en op de boodschappenlijst als je voor meer mensen kookt.</p>';
 }
 function dishSheet(d,k){
   const x=menuOf().days[d];if(!x)return;const p=k==='din'?x.din:x.sn[+k.slice(2)];if(!p)return;
-  const r=recipe(p.id),L=placed(d,k),it=L.length?L.map(i=>[i.f,i.g]):p.it,v=partV(it),pers=k==='din'?menuOf().pers||1:1;
+  const r=recipe(p.id),L=placed(d,k),it=L.length?L.map(i=>[i.f,i.g]):p.it,v=partV(it),pers=k==='din'?menuOf().pers||1:1,rest=k==='din'&&isRest(d),two=k==='din'&&!rest&&isRest(plus(d,1)),next=two?menuOf().days[plus(d,1)].din.it:[];
+  /* Bij koken voor twee dagen staat alles voor beide dagen in de lijst van de eerste dag. */
+  const tot=[...it];for(const[f,g]of next){const i=tot.findIndex(z=>z[0]===f);if(i<0)tot.push([f,g]);else tot[i]=[f,tot[i][1]+g]}
   sheet(`<h3 tabindex="-1" autofocus style="outline:0">${esc(L[0]?.rn||r?.n||'Gerecht')}</h3><p class="soft sm">${r?.min?r.min+' minuten · ':''}${f(v.kcal,0)} kcal · ${f(v.prot,0)} g eiwit · ${f(v.carb,0)} g koolhydraten · ${f(v.fat,0)} g vet${pers>1?' per persoon':''}</p>
-  <h4>Ingrediënten${pers>1?` voor ${pers} personen`:''}</h4><ul class="ing">${itText(it).map(([y,g])=>{const[n,w]=buy(y,g*pers);return`<li><b>${gText(w)}</b> ${esc(n)}</li>`}).join('')}</ul>
+  ${rest?'<p>Dit heb je de dag ervoor al gekookt. Hieronder staat wat er in jouw portie zit.</p>':two?`<p>Je kookt meteen voor twee dagen. Jouw portie is vandaag ${f(v.kcal/partV(tot).kcal*100,0)}% van het geheel${pers>1?', gedeeld door '+pers:''}. Bewaar de rest afgedekt in de koelkast.</p>`:''}
+  <h4>Ingrediënten${two?' voor twee dagen':''}${pers>1?` voor ${pers} personen`:''}</h4><ul class="ing">${itText(tot).map(([y,g])=>{const[n,w]=buy(y,g*pers);return`<li><b>${gText(w)}</b> ${esc(n)}</li>`}).join('')}</ul>
   ${pers>1?`<p class="soft sm">Jouw deel is 1/${pers}. Eten anderen minder, weeg dan je eigen portie af.</p>`:''}
-  ${r?.steps?`<h4>Zo maak je het</h4><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol><p class="soft sm">Kruiden naar smaak. Vlees, vis en droge rijst of pasta zijn vóór het koken gewogen.</p>`:''}
+  ${r?.steps&&!rest?`<h4>Zo maak je het</h4><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol><p class="soft sm">Kruiden naar smaak. Vlees, vis en droge rijst of pasta zijn vóór het koken gewogen.</p>`:''}
   <div class="menu" style="margin-top:14px">${L.length?`<button class="wide" data-a="mnOpen" data-id="${d}">Bekijken in je dagboek</button>`:`<button class="wide" data-a="mnPick" data-id="${d}" data-k="${k}">${k==='din'?'Ander gerecht':'Iets anders'}</button><button class="wide" data-a="mnDrop" data-id="${d}" data-k="${k}">${k==='din'?'Niet koken op deze dag':'Weghalen'}</button>`}<button class="wide" data-a="close">Sluiten</button></div>`);
 }
 /* Kiezen uit alle gerechten of tussendoortjes, al omgerekend naar deze dag. */
@@ -184,12 +190,13 @@ function shopView(){
 }
 function menuCard(){
   const x=menuOf().days[today()],L=menuDays().filter(d=>d>today());
-  if(x?.din){const r=recipe(x.din.id);return`<button class="adv" data-a="mnTon"><small>Vanavond uit je weekmenu</small><b>${esc(placed(today(),'din')[0]?.rn||r?.n||'Avondeten')}</b><span>${r?.min?r.min+' minuten. ':''}Tik voor het recept.</span></button>`}
+  if(x?.din){const r=recipe(x.din.id);return`<button class="adv" data-a="mnTon"><small>Vanavond uit je weekmenu</small><b>${esc(placed(today(),'din')[0]?.rn||r?.n||'Avondeten')}</b><span>${isRest(today())?'Al gekookt. ':r?.min?r.min+' minuten. ':''}Tik voor het recept.</span></button>`}
   return`<button class="adv" data-a="weekmenu"><small>Weekmenu</small><b>${L.length?`${L.length} ${L.length>1?'dagen':'dag'} gepland`:'Wat eet je deze week?'}</b><span>${L.length?'Bekijk je menu en boodschappenlijst.':'Avondeten en tussendoortjes die passen bij je doel, met boodschappenlijst.'}</span></button>`;
 }
 const MENU={
 weekmenu(){V.ms=0;go('menu')},shop:()=>go('shop'),
 mnN(e){setMenu(m=>m.n=+e.n);V.ms=1;render()},mnP(e){setMenu(m=>m.pers=+e.n);V.ms=1;render()},
+mnC(e){setMenu(m=>m.cook=+e.n);V.ms=1;render()},
 mnK(e){const m=menuOf(),off=m.no.includes(e.id);if(!off&&m.no.length>=Object.keys(MKIND).length-1)return toast('Laat minstens één soort aan staan.');setMenu(m=>{m.no=off?m.no.filter(k=>k!==e.id):[...m.no,e.id]});V.ms=1;render()},
 mnMake(){const old=copy(menuOf());makeMenu(old.n||7);V.ms=0;render(true);toast('Weekmenu gemaakt',Object.keys(old.days).length?()=>{C().menu=old;saveCfg();render()}:undefined)},
 mnDish:e=>dishSheet(e.id,e.k),mnTon:()=>dishSheet(today(),'din'),mnPick:e=>pickSheet(e.id,e.k||'din'),mnOpen:e=>go('diary',{date:e.id}),
