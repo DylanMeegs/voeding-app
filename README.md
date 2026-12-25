@@ -15,6 +15,7 @@ Voedingsdagboek voor op de telefoon, met micronutriënten, barcodescanner, score
 - `supp.js`: supplementen per dosis invoeren.
 - `grof.js`: uit eten grof schatten.
 - `week.js`: weekrapport.
+- `gerechten.js`, `menu.js`: gerechten, weekmenu en boodschappenlijst.
 - `rest.js`: ideeën voor de calorieën die vandaag over zijn.
 - `micros.js`: producten waarvan vitamines en mineralen ontbreken, en ze aanvullen.
 - `koppeling.gs`: script voor Google Apps Script dat een back-up en een dagoverzicht in je eigen Google Drive zet.

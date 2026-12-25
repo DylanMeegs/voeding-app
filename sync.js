@@ -48,7 +48,9 @@ function mergeDocs(B,L,R){
   for(const k of new Set([...Object.keys(L),...Object.keys(R)])){
     const b=B[k],l=L[k],r=R[k];let v;
     if(k.startsWith('days/'))v=mergeDay(b,l,r,all);
-    else if(k==='state/cfg'){v=merge3(b,l,r);if(l?.plan&&r?.plan&&v&&!same(l.plan,r.plan)&&!(b&&(same(l.plan,b.plan)||same(r.plan,b.plan))))v.plan=(r.plan.at>l.plan.at?r:l).plan}
+    else if(k==='state/cfg'){v=merge3(b,l,r);if(l?.plan&&r?.plan&&v&&!same(l.plan,r.plan)&&!(b&&(same(l.plan,b.plan)||same(r.plan,b.plan))))v.plan=(r.plan.at>l.plan.at?r:l).plan;
+      /* Een weekmenu is één geheel: het nieuwste telt, met de vinkjes en eigen boodschappen van beide. */
+      if(l?.menu&&r?.menu&&v?.menu&&!same(l.menu,r.menu)&&!(b?.menu&&(same(l.menu,b.menu)||same(r.menu,b.menu))))v.menu={...((r.menu.at||0)>(l.menu.at||0)?r:l).menu,xtra:v.menu.xtra,...(same(l.menu.days,r.menu.days)?{chk:v.menu.chk}:{})}}
     else if(same(l,r))v=l;
     else if(b!==undefined&&same(l,b))v=r;else if(b!==undefined&&same(r,b))v=l;else v=l===undefined?r:l;
     if(v!==undefined)o[k]=v;
