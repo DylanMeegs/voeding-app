@@ -32,7 +32,7 @@ function reportView(){
   const part=open||!full,{good,less}=dayPoints(t,part),u=usualBefore(d);
   /* Een score zegt pas iets als er genoeg is ingevuld. */
   if(full)h+=`<div class="score"><div class="big">${sc.all??'–'}</div><p><b>${cap(word(sc.all))}</b><br><span class="soft sm">van de 100 voor voedingsstoffen${part?', op basis van wat er nu staat':''}. Je calorieën staan hieronder.</span></p></div>`;
-  h+=`<div class="row"><span class="num g" style="text-align:left">${f(t.v.kcal,0)} / ${f(goal('kcal'),0)} kcal</span><span class="soft sm">${left(t.v.kcal)}</span></div>${bar(t.v.kcal/goal('kcal'),tonePlan('kcal',t.v.kcal,part))}${macros(t.v,part)}${zekerLine(day(d).items,d)}${KLEUR}`;
+  h+=`<div class="card">${bars(t.v,part)}${zekerLine(day(d).items,d)}</div>`;
   if(u&&!part){const dk=t.v.kcal-u.v.kcal,dp=t.v.prot-u.v.prot,w=(n,e)=>Math.abs(n)<1?`evenveel ${e}`:`${f(Math.abs(n),0)} ${e} ${n>0?'meer':'minder'}`;h+=`<p class="soft sm" style="margin-top:12px">Vergeleken met je ${u.days.length} volledige dagen ervoor: ${w(dk,'kcal')} en ${w(dp,'g eiwit')}.</p>`}
   const ul=(n,L)=>L.length?`<h2>${n}</h2><div class="tip"><ul style="margin:0">${L.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:'';
   h+=ul(part?'Wat gaat goed':'Wat ging goed',good)+ul(part?'Let hierop':'Wat kon beter',less);
@@ -40,7 +40,7 @@ function reportView(){
   h+=dayMoments(d,t.kc);
   const top=contrib('kcal',t.items).slice(0,5);
   h+=`<h2>Meeste calorieën uit</h2><ul class="list">${top.map(c=>`<li class="row" style="padding:8px 0"><span class="g">${esc(c.x.n)}</span><span>${f(c.a,0)} kcal · ${f(c.r*100,0)}%</span></li>`).join('')}</ul>`;
-  if(full)h+=`<h2>Scores van deze dag</h2>`+sc.list.filter(s=>s.main).map(s=>`<button class="sc" data-a="score" data-id="${s.id}"><span>${s.n}${scoreGap(s)}</span><span class="num">${s.v??'?'}</span>${bar((s.v||0)/100,toneGoal(s,part))}</button>`).join('');
+  if(full)h+=`<h2>Scores van deze dag</h2>${KLEUR}`+sc.list.filter(s=>s.main).map(s=>`<button class="sc" data-a="score" data-id="${s.id}"><span>${s.n}${scoreGap(s)}</span><span class="num">${s.v??'?'}</span>${bar((s.v||0)/100,toneGoal(s,part))}</button>`).join('');
   h+=micSection(t.items);
   const A=part?[]:addTips(t).slice(0,2);
   if(A.length)h+=`<h2>${d===plus(today(),-1)?'Tip voor vandaag':'Dit had geholpen'}</h2>`+A.map(o=>`<div class="tip"><b>${esc(o.x.n)}</b><span class="sm">${esc(o.pn)} (${f(o.g,0)} g) vult vooral ${andList(o.w.slice(0,3).map(w=>low1(w.k)))} aan.</span></div>`).join('');

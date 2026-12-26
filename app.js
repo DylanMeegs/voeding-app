@@ -363,8 +363,6 @@ const toneGoal=(s,open)=>s.v==null||s.p.filter(p=>p.s==null).length>s.p.length/3
 const openDays=t=>t.days.some(d=>d>=today()||!logged(d));
 const KLEUR='<p class="soft sm key"><span><i class="ok"></i>goed</span><span><i class="mid"></i>kan beter</span><span><i class="bad"></i>let op</span><span><i></i>nog bezig of onbekend</span></p>';
 const bar=(r,tone='')=>`<span class="bar"><i class="${tone}" style="width:${Math.min(100,Math.max(0,r*100||0)).toFixed(1)}%"></i></span>`;
-const macros=(v,open)=>`<div class="mac">${['prot','carb','fat'].map(k=>`<button data-a="mac" data-k="${k}" aria-label="${SK[k].n}: ${f(v[k],0)} van ${f(goal(k),0)} gram. Bekijk waar het uit komt."><span>${SK[k].n}</span><b>${f(v[k],0)}</b> <span style="display:inline">/ ${f(goal(k),0)} g</span>${bar(v[k]/goal(k),tonePlan(k,v[k],open))}</button>`).join('')}</div>`;
-const left=v=>{const r=Math.round(goal('kcal')-v);return r>=0?`nog ${f(r,0)} kcal`:`${f(-r,0)} kcal boven je doel`};
 const back=(t,extra='')=>`<div class="top"><button class="bare" data-a="back" aria-label="Terug">←</button><h1>${t}</h1>${extra}</div>`;
 const amtText=i=>i.u?`${f(i.q,2)} × ${esc(i.u.replace(/^1 /,''))}${food(i.f)?.ng?'':` (${f(i.g,0)} g)`}`:`${f(i.g)} g`;
 /* Hoeveelheid van een regel in zijn eigen eenheid lezen en wijzigen. */
@@ -372,12 +370,12 @@ const qOf=i=>String(+(+(i.u?i.q:i.g)).toFixed(2)).replace('.',',');
 const setQ=(i,a)=>{if(!(a>0&&i.g>0))return;if(i.u){const per=i.g/i.q;i.q=a;i.g=+(per*a).toFixed(2)}else i.g=a};
 const unitOf=i=>i.u?esc(i.u.replace(/^1 /,'')):'gram';
 const kcalOf=i=>(food(i.f)?.v.kcal||0)*i.g/100;
-const fItem=(x,a,extra='')=>`<li><button class="item" data-a="${a}" data-id="${esc(x.id)}" ${extra}><span><b>${x.fav?'★ ':''}${esc(x.n)}</b><small>${[x.b&&esc(x.b),x.s&&!x.b&&x.id[0]!=='u'?esc(x.s.split(',')[0]):'',x.v.prot!=null?f(x.v.prot,0)+' g eiwit':''].filter(Boolean).join(' · ')} ${badge(x)}</small></span><span><span class="num">${f(x.v.kcal,0)}</span><small class="soft sm r">per ${x.ng?'portie':'100 g'}</small></span></button></li>`;
+const fItem=(x,a,extra='')=>`<li><button class="item" data-a="${a}" data-id="${esc(x.id)}" ${extra}>${ico(foodIco(x))}<span><b>${x.fav?'★ ':''}${esc(x.n)}</b><small>${[x.b&&esc(x.b),x.s&&!x.b&&x.id[0]!=='u'?esc(x.s.split(',')[0]):'',x.v.prot!=null?f(x.v.prot,0)+' g eiwit':''].filter(Boolean).join(' · ')} ${badge(x)}</small></span><span><span class="num">${f(x.v.kcal,0)}</span><small class="soft sm r">per ${x.ng?'portie':'100 g'}</small></span></button></li>`;
 const VIEW={
 cmp:()=>cmpView(),
 home(){
   const t=total(day(today()).items),c=C();
-  let h=`<div class="hero"><div class="top"><h1 style="font-size:26px">Vandaag</h1><button class="bare" data-a="go" data-id="settings">Instellingen</button></div><div class="big">${f(t.v.kcal,0)}<span style="font-size:24px"> / ${f(goal('kcal'),0)} kcal</span></div><p>${left(t.v.kcal)}</p>${macros(t.v,true)}<div class="go"><button data-a="add">Eten toevoegen</button><button data-a="scan">Scan barcode</button></div></div>`;
+  let h=`<div class="hero"><div class="top"><h1 style="font-size:26px">Vandaag</h1><button class="bare" data-a="go" data-id="settings">Instellingen</button></div>${bars(t.v,true)}<div class="go"><button data-a="add">Eten toevoegen</button><button data-a="scan">Scan barcode</button></div></div>`;
   h+=trialCard()+restCard()+menuCard()+planCard()+weekCard()+reportCard()+cmpCard(cmpDays().find(d=>d<today())||cmpDays()[0]);
   if(!c.setup)h+=`<div class="note" style="margin-top:16px">Vul eerst je geboortedatum${weight()?'':', gewicht'} en geslacht in. Daarna rekent de app je calorieën en macro’s uit.<br><button data-a="go" data-id="settings">Invullen</button></div>`;
   else if(!LINK.get())h+=`<div class="note" style="margin-top:16px">Je dagboek staat nu alleen op dit toestel. Met Google Drive krijg je een back-up en komen je gewicht en vetpercentage vanzelf binnen.<br><button data-a="go" data-id="settings">Google Drive aanzetten</button></div>`;
@@ -404,12 +402,12 @@ home(){
 diary(){
   const d=V.date,o=day(d),t=total(o.items);
   let h=`<div class="dn"><button data-a="date" data-n="-1" aria-label="Vorige dag">‹</button><button data-a="pickDate">${cap(dname(d,{weekday:'short',day:'numeric',month:'short'}))}</button><button data-a="date" data-n="1" aria-label="Volgende dag">›</button></div>
-  <div class="sum"><div class="row"><span class="num g" style="text-align:left">${f(t.v.kcal,0)} / ${f(goal('kcal'),0)} kcal</span><span class="soft sm">${left(t.v.kcal)}</span></div>${bar(t.v.kcal/goal('kcal'),tonePlan('kcal',t.v.kcal,d>=today()||!logged(d)))}${macros(t.v,d>=today()||!logged(d))}${zekerLine(o.items,d)}</div>${o.items.length&&d<=today()?`<button class="wide" style="margin-top:14px" data-a="report" data-id="${d}">Dagrapport</button>`:''}`;
+  ${mini(t.v,d>=today()||!logged(d))}<div class="sum">${bars(t.v,d>=today()||!logged(d))}${zekerLine(o.items,d)}</div>${o.items.length&&d<=today()?`<button class="wide" style="margin-top:14px" data-a="report" data-id="${d}">Dagrapport</button>`:''}`;
   const rest=Object.entries(S.meals).filter(([id,m])=>repOn(m,d)&&!(o.ap||[]).includes(id));
   if(rest.length&&d>today())h+=`<div class="note" style="margin-top:14px">Vaste maaltijden komen op de dag zelf vanzelf in je dagboek.<br><button data-a="rep">Nu al invullen</button></div>`;
   for(const m of mealIds(d)){
-    const L=o.items.filter(i=>i.m===m.id),k=L.reduce((a,i)=>a+kcalOf(i),0);
-    h+=`<section class="meal" data-m="${esc(m.id)}"><header><h3>${esc(m.name)}</h3>${timeBtn(m,L)}${L.length?`<button class="num mk" data-a="mealNuts" data-id="${esc(m.id)}" aria-label="Voedingswaarden van ${esc(m.name)}, ${f(k,0)} kcal">${f(k,0)}</button>`:''}<button class="bare" data-a="mealMenu" data-id="${m.id}" aria-label="Meer voor ${esc(m.name)}">⋯</button><button data-a="add" data-id="${m.id}" aria-label="Toevoegen aan ${esc(m.name)}">+</button></header>${L.length?`<ul class="list" style="margin-top:6px">${L.map((i,n)=>{if(i.r){if(L.findIndex(z=>z.r===i.r)!==n)return'';const G=L.filter(z=>z.r===i.r);return swRow('r:'+i.r,i.rn,`<button class="item" data-a="group" data-id="${i.r}"><span><b>${esc(i.rn)}</b><small>${G.length} ${G.length===1?'product':'producten'}: ${esc(G.map(z=>food(z.f)?.n||'?').join(', ')).slice(0,90)}</small></span><span class="num">${f(G.reduce((a,z)=>a+kcalOf(z),0),0)}</span></button>`)}const x=food(i.f);return swRow('i:'+i.id,x?.n||'Verwijderd product',`<button class="item" data-a="entry" data-id="${i.id}"><span><b>${esc(x?.n||'Verwijderd product')}</b><small>${i.t&&timesOf(L).length>1?i.t+' · ':''}${amtText(i)}${x?.b?' · '+esc(x.b):''}</small></span><span class="num">${f(kcalOf(i),0)}</span></button>`)}).join('')}</ul>`:''}</section>`;
+    const L=o.items.filter(i=>i.m===m.id),v=total(L).v,k=v.kcal,mk=mealKind(m);
+    h+=`<section class="meal mk-${mk}${L.length?'':' empty'}" data-m="${esc(m.id)}"><header>${mealBadge(mk)}<div class="mt"><h3>${esc(m.name)}</h3>${timeBtn(m,L)}</div>${L.length?`<button class="num mk" data-a="mealNuts" data-id="${esc(m.id)}" aria-label="Voedingswaarden van ${esc(m.name)}, ${f(k,0)} kcal">${f(k,0)}<small> kcal</small></button>`:''}<button class="bare" data-a="mealMenu" data-id="${m.id}" aria-label="Meer voor ${esc(m.name)}">⋯</button><button data-a="add" data-id="${m.id}" aria-label="Toevoegen aan ${esc(m.name)}">+</button></header>${L.length?`${mealLine(v)}<ul class="list">${L.map((i,n)=>{if(i.r){if(L.findIndex(z=>z.r===i.r)!==n)return'';const G=L.filter(z=>z.r===i.r);return swRow('r:'+i.r,i.rn,`<button class="item" data-a="group" data-id="${i.r}">${ico(groupIco(G))}<span><b>${esc(i.rn)}</b><small>${G.length} ${G.length===1?'product':'producten'}: ${esc(G.map(z=>food(z.f)?.n||'?').join(', ')).slice(0,90)}</small></span><span class="num">${f(G.reduce((a,z)=>a+kcalOf(z),0),0)}</span></button>`)}const x=food(i.f);return swRow('i:'+i.id,x?.n||'Verwijderd product',`<button class="item" data-a="entry" data-id="${i.id}">${ico(foodIco(x))}<span><b>${esc(x?.n||'Verwijderd product')}</b><small>${i.t&&timesOf(L).length>1?i.t+' · ':''}${amtText(i)}${x?.b?' · '+esc(x.b):''}</small></span><span class="num">${f(kcalOf(i),0)}</span></button>`)}).join('')}</ul>`:''}</section>`;
   }
   if(d>=today())h+=restCard(d);
   h+=gestureHint(o)+cmpCard(d);
@@ -507,8 +505,8 @@ let leaving=false;
 function render(top){
   const y=scrollY;$('#view').innerHTML=onDay({diary:V.date,report:V.rd,nuts:V.nd,week:V.wm}[V.v]||null,()=>VIEW[V.v]());
   const main={report:V.rf==='home'?'home':'diary',add:V.tpl?'foods':'diary',plate:'diary',settings:'home',plan:'home',cmp:V.from==='diary'?'diary':'home',nuts:V.nd?'diary':'home',week:'home',menu:'home',shop:'home',grof:'diary',sup:'foods',food:'foods',label:'foods'}[V.v]||V.v;
-  $('#nav div').innerHTML=TABS.map(([id,l])=>`<button data-a="tabGo" data-id="${id}" ${id===main?'aria-current="page"':''}>${l}</button>`).join('');
-  scrollTo(0,top?0:y);hist();
+  $('#nav div').innerHTML=TABS.map(([id,l])=>`<button data-a="tabGo" data-id="${id}" ${id===main?'aria-current="page"':''}>${navIco(id)}${l}</button>`).join('');
+  scrollTo(0,top?0:y);hist();miniShow();
 }
 /* De terugknop van Android sluit eerst een venster, gaat dan naar Overzicht en sluit daarna de app. */
 function hist(){const want=V.v!=='home'||$('#dlg').open,on=!!history.state?.away;if(want&&!on)history.pushState({away:1},'');else if(!want&&on){leaving=true;history.back()}}

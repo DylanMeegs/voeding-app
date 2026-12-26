@@ -111,7 +111,7 @@ function pick(){
   const li=gb.li,r=li.getBoundingClientRect(),g=li.cloneNode(true);shut();gb.on='drag';slide(li,0);
   g.className='sw ghost';g.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px`;g.setAttribute('aria-hidden','true');document.body.append(g);
   gb.g=g;gb.dy=gb.y0-r.top;li.classList.add('lift');document.body.classList.add('dragging');navigator.vibrate?.(30);dragTo();
-  const step=()=>{if(gb?.on!=='drag')return;const top=($('.sum')?.getBoundingClientRect().bottom||0)+30,bot=innerHeight-$('#nav').offsetHeight-50,s=gb.y<top?-Math.min(12,(top-gb.y)/5+2):gb.y>bot?Math.min(12,(gb.y-bot)/5+2):0;if(s){scrollBy(0,s);dragTo()}requestAnimationFrame(step)};requestAnimationFrame(step);
+  const step=()=>{if(gb?.on!=='drag')return;const top=($('.mini.on')?.offsetHeight||0)+30,bot=innerHeight-$('#nav').offsetHeight-50,s=gb.y<top?-Math.min(12,(top-gb.y)/5+2):gb.y>bot?Math.min(12,(gb.y-bot)/5+2):0;if(s){scrollBy(0,s);dragTo()}requestAnimationFrame(step)};requestAnimationFrame(step);
 }
 function dragTo(){
   gb.g.style.top=gb.y-gb.dy+'px';let sec=null,best=1e9;

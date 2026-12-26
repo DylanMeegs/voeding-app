@@ -1,7 +1,7 @@
 /* Bewaart de app op het toestel, zodat hij zonder internet opent. Een nieuwe VERSION haalt alles opnieuw op;
    de volgende keer dat je de app opent, zie je de nieuwe versie. */
-const PREFIX = 'voeding-app-', VERSION = PREFIX + 'd93c830942fb';
-const FILES = ['./', 'app.css', 'app.js', 'doel.js', 'vergelijk.js', 'eten.js', 'sync.js', 'gebaren.js', 'micros.js', 'check.js', 'supp.js', 'zeker.js', 'macro.js', 'grof.js', 'week.js', 'gerechten.js', 'menu.js', 'rest.js', 'rapport.js', 'stoffen.js', 'basis.json', 'manifest.webmanifest', 'koppeling.gs', 'avocado-192.png', 'avocado-512.png', 'barlow-400.woff2', 'barlow-500.woff2', 'barlow-600.woff2', 'barlow-condensed-600.woff2', 'barlow-condensed-700.woff2'];
+const PREFIX = 'voeding-app-', VERSION = PREFIX + '169692487558';
+const FILES = ['./', 'app.css', 'app.js', 'beeld.js', 'doel.js', 'vergelijk.js', 'eten.js', 'sync.js', 'gebaren.js', 'micros.js', 'check.js', 'supp.js', 'zeker.js', 'macro.js', 'grof.js', 'week.js', 'gerechten.js', 'menu.js', 'rest.js', 'rapport.js', 'stoffen.js', 'basis.json', 'manifest.webmanifest', 'koppeling.gs', 'avocado-192.png', 'avocado-512.png', 'barlow-400.woff2', 'barlow-500.woff2', 'barlow-600.woff2', 'barlow-condensed-600.woff2', 'barlow-condensed-700.woff2'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(

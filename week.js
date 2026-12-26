@@ -44,7 +44,7 @@ function weekView(){
   if(!t)return h+`<p class="note">${run?'Deze week heeft nog geen volledig ingevulde dag. Vandaag telt pas mee als hij voorbij is.':'In deze week staat geen volledig ingevulde dag.'}</p>`;
   const sc=scores(t),P=weekPoints(m,L,t),ds=(a,b,u,d=0)=>{const x=a-b;return Math.abs(x)<(d?.05:1)?`gelijk`:`${x>0?'+':'−'}${f(Math.abs(x),d)}${u}`};
   h+=`<div class="score"><div class="big">${sc.all??'–'}</div><p><b>${cap(word(sc.all))}</b><br><span class="soft sm">van de 100 voor voedingsstoffen, over ${L.length} volledig ingevulde ${L.length===1?'dag':'dagen'}${run?', de week loopt nog':''}.</span></p></div>`;
-  h+=`<div class="row" style="margin-top:14px"><span class="num g" style="text-align:left">${f(t.v.kcal,0)} / ${f(goal('kcal'),0)} kcal</span><span class="soft sm">gemiddeld per dag</span></div>${bar(t.v.kcal/goal('kcal'),tonePlan('kcal',t.v.kcal))}${macros(t.v)}${KLEUR}`;
+  h+=`<h2>Gemiddeld per dag</h2><div class="card">${bars(t.v)}</div>${KLEUR}`;
   const a=weekKg(m),b=weekKg(q),rows=[];
   if(p)rows.push(['Calorieën',f(t.v.kcal,0),ds(t.v.kcal,p.v.kcal,'')],['Eiwit',f(t.v.prot,0)+' g',ds(t.v.prot,p.v.prot,' g')],['Koolhydraten',f(t.v.carb,0)+' g',ds(t.v.carb,p.v.carb,' g')],['Vet',f(t.v.fat,0)+' g',ds(t.v.fat,p.v.fat,' g')],['Vezels',f(t.v.fib,0)+' g',ds(t.v.fib,p.v.fib,' g')]);
   if(a!=null)rows.push(['Gewicht',f(a,1)+' kg',b!=null?ds(a,b,' kg',1):'–']);

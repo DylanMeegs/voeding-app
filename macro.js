@@ -10,9 +10,9 @@ function macSheet(k,t){
   const sub=x=>{const I=t.items.filter(i=>i.f===x.id);
     if(!one)return`${I.length} keer deze periode`;
     const where=[...new Set(I.map(i=>i.m))].map(m=>mealOf(d,m)?.name).filter(Boolean);return(t.n?'':where.length?esc(where.join(', '))+' · ':'')+(I.length>2?`${I.length} keer`:I.map(amtText).join(' + '))};
-  sheet(`<div class="chips" role="group" aria-label="Kies">${MACS.map(q=>`<button data-a="macK" data-k="${q}" aria-pressed="${q===k}">${SK[q].n}</button>`).join('')}</div>
+  sheet(`<div class="chips" role="group" aria-label="Kies">${MACS.map(q=>`<button data-a="macK" data-k="${q}" aria-pressed="${q===k}"><i class="dot b-${q}"></i>${MKORT[q]}</button>`).join('')}</div>
   <h3 tabindex="-1" autofocus style="outline:0;margin-top:12px">${t.n?esc(t.n)+': ':''}${f(t.v[k],0)}${u}</h3><p class="soft sm">${one?`${f(t.v[k]/g*100,0)}% van je dagdoel van ${f(g,0)}${u}.`:`Gemiddeld per dag over ${n} dagen. Je doel is ${f(g,0)}${u}.`}${unk?` Van ${unk===1?'één product is dit':unk+' producten is dit'} onbekend.`:''}</p>
-  ${L.length?`<ol class="list mcl">${L.map(c=>`<li><div class="row"><span class="g"><b>${esc(c.x.n)}</b><br><span class="soft sm">${sub(c.x)}</span></span><span class="r"><b class="num">${am(c.a/n)}</b><br><span class="soft sm">${c.r<.005?'minder dan 1':f(c.r*100,0)}%</span></span></div>${bar(c.a/max)}</li>`).join('')}</ol>`:'<p style="margin-top:12px">Hier staat nog niets.</p>'}
+  ${L.length?`<ol class="list mcl">${L.map(c=>`<li><div class="row">${ico(foodIco(c.x))}<span class="g"><b>${esc(c.x.n)}</b><br><span class="soft sm">${sub(c.x)}</span></span><span class="r"><b class="num">${am(c.a/n)}</b><br><span class="soft sm">${c.r<.005?'minder dan 1':f(c.r*100,0)}%</span></span></div><span class="bar b-${k}"><i style="width:${(c.a/max*100).toFixed(1)}%"></i></span></li>`).join('')}</ol>`:'<p style="margin-top:12px">Hier staat nog niets.</p>'}
   ${t.m?`<button class="wide" style="margin-top:14px" data-a="mealNuts" data-id="${esc(t.m)}" data-d="${d}">Terug naar ${esc(t.n)}</button>`:'<button class="wide" style="margin-top:14px" data-a="close">Sluiten</button>'}`);
 }
 const MACDO={
