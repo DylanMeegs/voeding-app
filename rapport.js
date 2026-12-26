@@ -20,8 +20,8 @@ function dayPoints(t,open){
 }
 function dayMoments(d,kc){
   const order=mealIds(d).map(m=>m.name),L=moments(d).filter(m=>m[2]&&m[2]!=='Uit Cronometer').sort((a,b)=>a[0]&&b[0]?a[0].localeCompare(b[0]):order.indexOf(a[2])-order.indexOf(b[2]));
-  if(!L.length)return'';
-  return`<h2>Door de dag</h2><ul class="list">${L.map(m=>`<li style="padding:10px 0"><div class="row"><span class="g"><b>${esc(m[2])}</b> <span class="soft sm">${m[1]?'over je training':m[0]||'geen tijd'}</span></span><span class="num">${f(m[3],0)}</span></div>${bar(m[3]/kc)}<small class="soft">${f(m[3]/kc*100,0)}% van je calorieën · ${f(m[4],0)} g eiwit · ${f(m[5],0)} g koolhydraten · ${f(m[7],0)} g vet</small></li>`).join('')}</ul>`;
+  if(!L.length)return'';const id=n=>mealIds(d).find(m=>m.name===n)?.id;
+  return`<h2>Door de dag</h2><ul class="list">${L.map(m=>`<li style="padding:10px 0"><div class="row"><span class="g"><b>${esc(m[2])}</b> <span class="soft sm">${m[1]?'over je training':m[0]||'geen tijd'}</span></span>${id(m[2])?`<button class="num mk" data-a="mealNuts" data-id="${esc(id(m[2]))}" data-d="${d}" aria-label="Voedingswaarden van ${esc(m[2])}, ${f(m[3],0)} kcal">${f(m[3],0)}</button>`:`<span class="num">${f(m[3],0)}</span>`}</div>${bar(m[3]/kc)}<small class="soft">${f(m[3]/kc*100,0)}% van je calorieën · ${f(m[4],0)} g eiwit · ${f(m[5],0)} g koolhydraten · ${f(m[7],0)} g vet</small></li>`).join('')}</ul>`;
 }
 function reportView(){
   const d=V.rd,t=avg([d]),open=d===today(),full=logged(d),sc=scores(t);
