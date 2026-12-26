@@ -25,7 +25,7 @@ function supView(){
   const s=V.su,used=s.rows.map(r=>r.k);
   return back(s.isNew?'Supplement toevoegen':'Supplement wijzigen')+`<div class="stack">
   <p class="soft">Neem over wat er op het potje staat, per dosis die je neemt.</p>
-  ${hasKey()?`<details><summary>Invullen met een foto van het etiket</summary><div class="shots" style="margin:10px 0">${shot('table','Etiket')}${shot('front','Voorkant (mag leeg)')}</div>${askBox('sup',V.sh.table||V.sh.front)}</details>`:''}
+  ${hasKey()?`<details ${V.busy||V.err||Object.keys(V.sh).length?'open':''}><summary>Invullen met een foto van het etiket</summary><div class="shots" style="margin:10px 0">${shot('table','Etiket')}${shot('front','Voorkant (mag leeg)')}</div>${askBox('sup',V.sh.table||V.sh.front)}</details>`:''}
   ${V.msg?`<p class="note">${esc(V.msg)}</p>`:''}
   <label>Naam<input data-c="supF" data-k="n" value="${esc(s.x.n)}" placeholder="Bijvoorbeeld Vitamine D3"></label>
   <div class="two"><label>Merk<input data-c="supF" data-k="b" value="${esc(s.x.b)}"></label><label>Eén dosis is<input data-c="supDose" value="${esc(s.dose)}" placeholder="2 capsules"></label></div>

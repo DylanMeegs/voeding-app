@@ -169,3 +169,5 @@ h4{font-size:16px;margin:16px 0 6px}.ing{list-style:none;padding:0;margin:0}.ing
 .mt{flex:1}.mt h3{overflow-wrap:break-word;hyphens:auto}.meal header .mt .time{display:block;min-height:26px;padding:3px 8px 3px 0;font-size:15px;position:relative}.meal header .mt .time::after{content:"";position:absolute;inset:-6px -8px -10px 0}
 .meal header .bare{width:38px}.meal header h3{font-size:23px}
 @media (max-width:379px){.meal header .mk small{display:none}.mbadge{margin-right:4px}}
+button.shot{width:100%;background:none;font-weight:500;font-size:14px}.shot svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+video.snapv{max-height:62dvh;object-fit:contain}

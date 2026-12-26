@@ -264,10 +264,6 @@ function parse(job,t){
 }
 const clean=w=>Object.fromEntries(OPP.map(s=>[s.k,num(w[s.k])]).filter(([,v])=>v!=null));
 const allEst=v=>Object.fromEntries(Object.keys(v).map(k=>[k,1]));
-async function shrink(file,max){
-  const b=await createImageBitmap(file,{imageOrientation:'from-image'}),r=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');
-  c.width=Math.round(b.width*r);c.height=Math.round(b.height*r);c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();return c.toDataURL('image/jpeg',.85);
-}
 /* ---------- Google Drive (zie ook sync.js) ---------- */
 /* Eén regel per dag, voor je health dashboard. Zout in gram; leeg = geen gegevens. Bij bron "cronometer" is de dag overgenomen uit Health Connect: die telt het dashboard daar al. Momenten: zie moments(). De laatste drie kolommen: hoeveel kcal geschat is en waar het totaal waarschijnlijk tussen ligt (zeker.js). */
 function csv(){
@@ -475,7 +471,6 @@ settings(){
 }};
 VIEW.plan=planView;VIEW.sup=supView;VIEW.grof=grView;VIEW.week=weekView;VIEW.menu=menuView;VIEW.shop=shopView;VIEW.report=reportView;
 const cfgIn=(k,l,ph='')=>`<label>${l}<input inputmode="decimal" data-c="cfg" data-k="${k}" placeholder="${ph}" value="${C()[k]==null||(k==='kcal'&&!C().setup&&!C().phase)?'':String(C()[k]).replace('.',',')}"></label>`;
-const shot=(k,l)=>`<div><label class="shot">${V.sh[k]?`<img src="${V.sh[k]}" alt="${l}">`:`<span>${l}</span>`}<input type="file" accept="image/*" capture="environment" data-c="shot" data-k="${k}"></label><label class="file sm" style="width:100%;margin-top:6px;padding:4px;font-size:14px">Uit galerij<input type="file" accept="image/*" data-c="shot" data-k="${k}"></label></div>`;
 const askBox=(job,ok)=>V.busy?`<p class="note" role="status">${who()} kijkt mee. Dit duurt meestal 10 tot 40 seconden.</p>`:`<p id="amsg" class="sm" role="status">${esc(V.err)}</p>${hasKey()?`<button class="pri wide" data-a="ask" data-id="${job}" ${ok?'':'disabled'}>Laat ${who()} ${job==='label'?'lezen':'schatten'}</button>`:`<div class="stack"><ol class="steps"><li>Kopieer de opdracht en deel de foto’s met de Claude-app.</li><li>Plak de opdracht erbij en verstuur.</li><li>Kopieer het antwoord en plak het hieronder.</li></ol><button class="wide" data-a="share" data-id="${job}" ${ok?'':'disabled'}>Opdracht kopiëren en delen</button><label>Antwoord van Claude<textarea id="paste" rows="4"></textarea></label><button class="pri wide" data-a="paste" data-id="${job}">Verwerken</button><p class="soft sm">Met een gratis Gemini-sleutel gaat dit met één tik. Die stel je in bij Instellingen.</p></div>`}`;
 const daysText=d=>d.length===7?'elke dag':d.length===5&&!d.includes(5)&&!d.includes(6)?'op werkdagen':'op '+d.slice().sort().map(i=>['ma','di','wo','do','vr','za','zo'][i]).join(', ');
 /* Laatst gebruikte hoeveelheid, anders één portie of 100 gram. */
@@ -506,7 +501,7 @@ function render(top){
   const y=scrollY;$('#view').innerHTML=onDay({diary:V.date,report:V.rd,nuts:V.nd,week:V.wm}[V.v]||null,()=>VIEW[V.v]());
   const main={report:V.rf==='home'?'home':'diary',add:V.tpl?'foods':'diary',plate:'diary',settings:'home',plan:'home',cmp:V.from==='diary'?'diary':'home',nuts:V.nd?'diary':'home',week:'home',menu:'home',shop:'home',grof:'diary',sup:'foods',food:'foods',label:'foods'}[V.v]||V.v;
   $('#nav div').innerHTML=TABS.map(([id,l])=>`<button data-a="tabGo" data-id="${id}" ${id===main?'aria-current="page"':''}>${navIco(id)}${l}</button>`).join('');
-  scrollTo(0,top?0:y);hist();miniShow();
+  scrollTo(0,top?0:y);hist();miniShow();if(!DVIEW.includes(V.v))saveDraft();
 }
 /* De terugknop van Android sluit eerst een venster, gaat dan naar Overzicht en sluit daarna de app. */
 function hist(){const want=V.v!=='home'||$('#dlg').open,on=!!history.state?.away;if(want&&!on)history.pushState({away:1},'');else if(!want&&on){leaving=true;history.back()}}
@@ -652,7 +647,7 @@ function tplSheet(id){
 }
 const setTpl=fn=>{const m=copy(S.meals[V.tid]);fn(m);put('meals/'+V.tid,m)};
 /* ---------- Acties ---------- */
-const DO={...ROW,...REPORT,...MICDO,...REST,...CHECK,...SUP,...GROF,...ZEKER,...MACDO,...WEEK,...MENU,
+const DO={...ROW,...REPORT,...MICDO,...REST,...CHECK,...SUP,...GROF,...ZEKER,...MACDO,...FOTO,...WEEK,...MENU,
 tabGo:e=>go(e.id,{tpl:null,q:'',off:null,...(e.id==='diary'?{date:today()}:{})}),go:e=>go(e.id,e.id==='plate'&&!V.sh?{sh:{}}:{}),
 back(){const f=V.from;V.sh={};if(V.v==='sup')return supBack();if(V.v==='shop')return go('menu');if(V.v==='menu')return go('home');if(V.v==='grof')return go(f==='add'?'add':f==='home'?'home':'diary');if(V.v==='week')return go(V.wf==='report'||V.wf==='diary'?'diary':'home');if(V.v==='report'&&f==='week')return go('week');if(V.v==='food'&&V.after)return go('add');if(V.v==='plan')return go('home');if(V.v==='cmp')return go(f==='diary'?f:'home');if(V.v==='add')return V.tpl&&V.tb?.tid===V.tpl?tplBack():V.tpl?go('foods',{tpl:null}):go('diary');if(V.v==='plate')return go('add');if(V.v==='label')return go('food');if(V.v==='report')return go(V.rf==='home'?'home':'diary');if(V.v==='nuts')return V.nr?go('report'):go(V.nd?'diary':'home');if(V.v==='food')return go(f==='diary'||f==='add'||f==='report'?f:'foods');go('home')},
 close:()=>closeSheet(),undo(){undo?.();undo=null;$('#toast').textContent=''},yes(){const y=V.yes;closeSheet(true);y();hist()},
@@ -773,7 +768,7 @@ const CH={
 dob(t){const c=C();if(t.value&&t.value<today())c.dob=t.value;else delete c.dob;delete c.age;plan(true);if(c.phase==='self')c.setup=!!(c.sex&&ageNow());saveCfg();render()},
 addMeal(t){V.meal=t.value;V.tm=null;placeChange()},addDate(t){if(t.value){V.date=t.value;V.tm=null;placeChange()}},addTime:t=>V.tm=t.value,
 setTime(t){const o=copy(day(V.date));for(const i of o.items)if(i.m===V.mid&&(i.t||'')===t.dataset.old)setT(i,t.value);saveDay(V.date,o);t.dataset.old=t.value},repTime(t){setTpl(m=>{if(t.value)m.rep.t=t.value;else delete m.rep.t})},repDay(t){if(t.value&&t.value<=today()){V.rd=t.value;closeSheet(true);render(true)}},goDate(t){if(t.value)go('diary',{date:t.value})},
-fld:t=>V.d[t.dataset.k]=t.value,...SUPCH,...MENUCH,grName:t=>GG.name=t.value,desc(){render()},
+fld:t=>V.d[t.dataset.k]=t.value,...SUPCH,...MENUCH,grName:t=>GG.name=t.value,desc(){saveDraft()},
 pn(t){const n=+t.dataset.n,a=V.d.p[0]?.[0];if(V.d.ng){V.d.p=[[t.value.trim()||'1 portie',V.d.p[0]?.[1]||0]];V.d.rn=V.d.rn||a}else{if(n===V.d.cp)V.d.rn??=V.d.p[n][0];V.d.p[n]=[t.value.trim(),V.d.p[n]?.[1]||0]}},
 pg(t){const g=num(t.value);if(V.d.ng){if(g){const x=V.d;for(const k in x.v)x.v[k]=+(x.v[k]*100/g).toPrecision(5);x.p=[[x.p[0]?.[0]||'1 portie',g]];x.sc=g/100;x.sa=1;x.cp=0;delete x.ng;render()}return}const n=+t.dataset.n;if(n===V.d.cp){const x=V.d,w=x.p[n][1];if(!g)return render();if(g!==w){scaleV(x,w/g);x.rn??=x.p[n][0];x.sc=(x.sc||1)*g/w}}V.d.p[n]=[V.d.p[n]?.[0]||'',g||0];if(V.per&&!n)V.per=g||0;render()},
 per(t){V.per=+t.value;V.open=!!$('details')?.open;render()},
@@ -784,7 +779,7 @@ tplName:t=>{if(t.value.trim())setTpl(m=>m.name=t.value.trim())},
 tplG(t){const g=num(t.value);if(g)setTpl(m=>setQ(m.items[+t.dataset.n],g));tplSheet(V.tid)},tplPor(t){const n=num(t.value);if(n>0)setTpl(m=>m.por=n);tplSheet(V.tid)},
 repOn(t){setTpl(m=>{m.rep??={days:[0,1,2,3,4,5,6],meal:slot('')};m.rep.on=t.checked;m.rep.from=today()});if(t.checked){const m=S.meals[V.tid],o=copy(day(today()));if(m.items.length&&!(o.ap||[]).includes(V.tid)&&m.items.every(i=>o.items.some(x=>x.f===i.f&&x.m===slot(m.rep.meal)))){(o.ap??=[]).push(V.tid);saveDay(today(),o)}}tplSheet(V.tid)},repMeal:t=>setTpl(m=>m.rep.meal=t.value),
 pgram(t){V.pl.onderdelen[+t.dataset.n].gram=num(t.value)||0;plateSheet()},
-async shot(t){const fl=t.files[0];if(!fl)return;const d=$('#desc');if(d)V.desc=d.value;try{V.sh[t.dataset.k]=await shrink(fl,V.v==='label'?1700:1300)}catch{return toast('Deze foto kan ik niet openen.')}render()},
+async shot(t){const fl=t.files[0];if(!fl)return;const d=$('#desc');if(d)V.desc=d.value;let u;try{u=await shrink(fl,shotMax())}catch{return toast('Deze foto kan ik niet openen.')}if($('#dlg').open)closeSheet(true);setShot(t.dataset.k,u)},
 async nevo(t){const fl=t.files[0],say=x=>$('#nmsg').textContent=x;if(!fl)return;say('Bestand lezen…');try{let b=await fl.arrayBuffer();if(new Uint8Array(b,0,2).join()==='80,75'){if(/\.xlsx$/i.test(fl.name))throw Error('Dit is een Excel-bestand. Kies het csv- of zipbestand.');b=await unzip(b)}const L=parseNevo(b);await tx('readwrite',o=>o.put(L,'big/nevo'));NEVO=L;render();toast(f(L.length,0)+' producten geladen')}catch(e){say(e.message)}},
 async hist(t){const x=await t.files[0]?.text(),say=m=>{const e=$('#hmsg');if(e)e.textContent=m};if(!x)return;say('Dagen toevoegen…');try{const n=await addHistory(x);render();toast(n+' dagen uit Cronometer toegevoegd')}catch(e){say(e.message)}},
 async openFile(t){const x=await t.files[0]?.text();if(x)confirmBox('Back-up terugzetten?','Terugzetten',async()=>{try{await restore(x);render();toast('Back-up teruggezet')}catch(e){toast(e.message)}},'Dit vervangt alles wat nu in de app staat.')}
@@ -804,7 +799,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.c==='fld')V.d[t.dataset.k]=t.value;
   if(['supF','supDose','supKcal','supQ','grName'].includes(t.dataset.c))CH[t.dataset.c](t)});
 document.addEventListener('submit',e=>{e.preventDefault();SUBMIT[e.target.dataset.s]?.()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(flag.d)sync({quick:true})}else{reload().then(()=>{roll();sync();syncHealth()})}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){saveDraft();if(flag.d)sync({quick:true})}else{reload().then(()=>{roll();sync();syncHealth()})}});
 addEventListener('online',()=>sync());setInterval(()=>roll(),60000);
 function normCfg(v){const c={...copy(DEF),...copy(v)};if(!c.mi){c.mi=1;if(!c.meals.some(isIntra))c.meals.push({id:'mi',name:'Tijdens training',intra:1})}return c}
 /* Een ander tabblad kan intussen iets hebben gewijzigd. */
@@ -819,6 +814,6 @@ async function load(){
   V.sh={};V.desc='';
   try{BASIS=await(await fetch('basis.json')).json();await load()}catch(e){$('#view').innerHTML='<p style="padding-top:24px">De app kan niet starten: '+esc(e.message||e)+'. Sluit hem en open hem opnieuw.</p>';return}
   if(history.state?.away)history.replaceState(null,'');
-  await fixWeights();roll();render(true);navigator.storage?.persist?.().catch(()=>{});if(localStorage.getItem('voeding-csv')!=='3'){localStorage.setItem('voeding-csv','3');force=true}await loadSY();sync();syncHealth();
+  await fixWeights();roll();const was=openDraft();render(true);if(was){if(V.pl&&V.v==='plate')plateSheet();toast('Je gaat verder waar je was gebleven')}await openLink();navigator.storage?.persist?.().catch(()=>{});if(localStorage.getItem('voeding-csv')!=='3'){localStorage.setItem('voeding-csv','3');force=true}await loadSY();sync();syncHealth();
 })();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

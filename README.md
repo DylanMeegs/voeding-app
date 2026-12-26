@@ -10,6 +10,7 @@ Voedingsdagboek voor op de telefoon, met micronutriënten, barcodescanner, score
 - `sync.js`: houdt gekoppelde toestellen gelijk via de back-up in Google Drive (samenvoegen per dag en per regel).
 - `gebaren.js`: slepen, swipen en het menu per regel in het dagboek.
 - `beeld.js`: kleuren per macro, balken, eetmomenten en plaatjes per soort eten.
+- `foto.js`: camera in de app, foto's verkleinen en het concept dat bewaard blijft als Android de app afsluit.
 - `macro.js`: waar eiwit, koolhydraten, vet en calorieën uit komen, van meeste naar minste.
 - `zeker.js`: marge van geschatte calorieën (foto, grof schatten, snel invullen).
 - `rapport.js`: dagrapport.
