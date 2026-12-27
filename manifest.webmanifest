@@ -3,7 +3,7 @@
   "short_name": "Voeding",
   "description": "Voedingsdagboek met micronutriënten, barcodescanner en scores.",
   "lang": "nl",
-  "id": "./",
+  "id": "/voeding-app/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
