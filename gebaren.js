@@ -5,7 +5,7 @@
 const inRow=(i,k)=>k[0]==='r'?i.r===k.slice(2):i.id===k.slice(2);
 const rowItems=(k,d=V.date)=>day(d).items.filter(i=>inRow(i,k));
 const rowName=L=>L[0].r?L[0].rn:food(L[0].f)?.n||'Verwijderd product';
-const swRow=(k,name,html)=>`<li class="sw" data-k="${esc(k)}"><button class="sw-del" data-a="rowDel" data-k="${esc(k)}" tabindex="-1" aria-label="${esc(name)} verwijderen">${svg('bin')}</button>${html}<button class="sw-more" data-a="rowMenu" data-k="${esc(k)}" aria-label="Opties voor ${esc(name)}">⋯</button></li>`;
+const swRow=(k,name,html)=>V.sel?selRow(k,html):`<li class="sw" data-k="${esc(k)}"><button class="sw-del" data-a="rowDel" data-k="${esc(k)}" tabindex="-1" aria-label="${esc(name)} verwijderen">${svg('bin')}</button>${html}<button class="sw-more" data-a="rowMenu" data-k="${esc(k)}" aria-label="Opties voor ${esc(name)}">⋯</button></li>`;
 /* Wijzigt de dag en geeft een functie terug die dat ongedaan maakt. */
 function editDay(d,fn){const old=copy(day(d)),o=copy(old);fn(o);saveDay(d,o);
   /* Kwam er intussen iets binnen van een ander toestel, dan blijft dat staan. */
@@ -40,7 +40,7 @@ function rowMenu(k){
   sheet(`<h3>${esc(rowName(L))}</h3><p class="soft sm">${f(L.reduce((a,i)=>a+kcalOf(i),0),0)} kcal · ${esc(mName(V.date,L[0].m))}</p><div class="menu">
   ${known?b('rowRep',repTid(L)&&S.meals[repTid(L)].rep?.on?'Herhalen wijzigen of stoppen':'Herhalen'):''}
   ${g?(origTid(L)?b('rowOrig','Oorspronkelijke maaltijd bewerken'):b('rowKeep','Bewaren als maaltijd'))+b('rowCopyMeal','Kopie van maaltijd bewerken')+b('rowAdjust','Maaltijd aanpassen, alleen hier')+b('rowSplit','Opsplitsen in losse producten'):known?b('rowCopyFood','Kopie van product bewerken'):''}
-  ${known?b('rowMove','Verplaatsen')+b('rowCopy','Kopiëren')+b('rowNuts','Voedingsoverzicht'):''}${b('rowDel','Verwijderen','warn')}</div>`);
+  ${known?b('rowMove','Verplaatsen')+b('rowCopy','Kopiëren')+b('rowNuts','Voedingsoverzicht'):''}${b('selFrom','Meerdere selecteren')}${b('rowDel','Verwijderen','warn')}</div>`);
 }
 /* Herhalen: vanaf de dag erna komt deze regel vanzelf in je dagboek. */
 let P=null;

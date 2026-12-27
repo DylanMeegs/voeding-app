@@ -171,3 +171,10 @@ h4{font-size:16px;margin:16px 0 6px}.ing{list-style:none;padding:0;margin:0}.ing
 @media (max-width:379px){.meal header .mk small{display:none}.mbadge{margin-right:4px}}
 button.shot{width:100%;background:none;font-weight:500;font-size:14px}.shot svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 video.snapv{max-height:62dvh;object-fit:contain}
+.dtools{display:flex;gap:8px;margin-top:14px}.dtools button{flex:1 1 auto;padding:0 8px}
+.meal header .selm{width:auto;padding:0 12px;font-size:16px}
+.pick .item{display:flex;align-items:center}.pick .item>i.tick{flex:none;align-self:center;box-sizing:border-box;width:26px;height:26px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--soft);margin-right:10px;display:grid;place-items:center}
+.pick .item[aria-pressed=true]>.tick{background:var(--acc);border-color:var(--acc)}.pick .item[aria-pressed=true]>.tick::after{content:"";width:6px;height:12px;border:solid var(--card);border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+.pick:has([aria-pressed=true]){background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:-8px 0 0 color-mix(in srgb,var(--acc) 14%,transparent),8px 0 0 color-mix(in srgb,var(--acc) 14%,transparent)}
+.selbar{position:fixed;inset:auto 0 0;z-index:3;background:var(--card);border-top:1px solid var(--line);padding:6px 16px calc(10px + env(safe-area-inset-bottom,0px))}.selbar>div{display:flex;align-items:center;gap:8px;max-width:720px;margin:auto}.selbar p{flex:1;margin:0}.selbar>div+div button{flex:1}.selbar button:disabled{opacity:.45}
+body:has(.selbar) #view{padding-bottom:140px}body:has(.selbar) #toast{bottom:calc(130px + env(safe-area-inset-bottom,0px))}
