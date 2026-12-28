@@ -43,7 +43,25 @@ function lifts(){
   const up=L.filter(x=>x.s>0).length,down=L.filter(x=>x.s<0).length,r=(up-down)/L.length;
   return{L,n:L.length,up,down,s:r>=.2?1:r<=-.2?-1:0};
 }
+/* ---------- Spier of vet: vetvrije massa over meerdere weken ----------
+   Vetvrije massa = gewicht × (1 − vetpercentage). Vanaf SCHAAL komen alle metingen uit openScale. Oudere metingen rekent het dashboard om;
+   die tellen mee voor je vetpercentage, maar niet voor deze trend, zodat een foutje in de omrekening nooit op spier of vet lijkt.
+   Een weegschaal meet dit grof en vocht telt mee, dus pas na vier weken volgt een oordeel. */
+const SCHAAL='2026-12-27';
+function compFrom(){const p=C().plan;return[plus(today(),-56),SCHAAL,p?.sw&&p.start?plus(p.start,7):''].sort().pop()}
+function composition(){
+  const from=compFrom(),B=Object.fromEntries(serie('body_fat')),P=serie('weight').filter(([d,w])=>d>=from&&w!=null&&B[d]!=null).map(([d,w])=>[nday(d),w,w*B[d]/100]);
+  const W=trend(P.map(x=>[x[0],x[1]])),F=trend(P.map(x=>[x[0],x[2]])),L=trend(P.map(x=>[x[0],x[1]-x[2]]));
+  if(!W||W.n<12||W.span<27)return null;
+  /* Metingen van dagen na elkaar lijken op elkaar; daarom telt de onzekerheid ruimer. */
+  const sure=t=>Math.abs(t.b)>t.se*2.5?Math.sign(t.b):0,kg=W.b*W.span,l=sure(L),v=sure(F);let s='gemengd';
+  if(kg>=.5){if(v>0&&F.b>=.6*W.b)s='vet';else if(l>0&&L.b>=.6*W.b)s='spier'}
+  else if(kg<=-.5){if(l<0&&L.b<=.35*W.b)s='verlies';else if(v<0&&F.b<=.75*W.b)s='vetverlies'}
+  else if(l>0&&v<0)s='ruil';
+  return{s,w:kg,l:L.b*W.span,f:F.b*W.span,weeks:Math.round(W.span/7)};
+}
 /* ---------- Advies: cutten, onderhouden of bulken ----------
+   De grenzen gaan over je werkelijke vetpercentage, dus ze schuiven niet mee met een andere weegschaal-app.
    Vetgrenzen voor mannen; voor vrouwen liggen ze 8 punten hoger. Een fase loopt door tot zijn eigen grens, zodat het advies niet heen en weer springt. */
 const FASE={cut:'cutten',main:'onderhouden',bulk:'bulken'};
 const GRENS={cutTot:12,bulkVan:14.5,bulkTot:17};
@@ -59,13 +77,14 @@ function advice(){
   const cur=p?.rest&&weeks<2?null:p?.ph==='main'?null:p?.ph;
   let ph=decide(fat,cur,weeks,L,ready);if(p?.rest&&weeks<2&&c.phase!=='main')ph='main';
   const robust=fat!=null&&[-3,3].every(s=>decide(fat+s,cur,weeks,L,ready)===ph);
-  return{ph,fat:raw,off,L,ready,weeks,robust,rest:ph==='main'&&(p?.ph==='cut'||!!p?.rest)};
+  return{ph,fat:raw,off,L,ready,weeks,robust,comp:composition(),rest:ph==='main'&&(p?.ph==='cut'||!!p?.rest)};
 }
 /* Tempo in procent van je gewicht per week. */
 function rate(ph,a){
   if(ph==='main')return 0;const fat=a.fat==null?null:a.fat-a.off;
-  if(ph==='bulk')return a.L?.s>0?.2:.3;
-  return fat!=null&&fat<=14||a.L?.s<0?-.5:-.7;
+  const s=a.comp?.s;
+  if(ph==='bulk')return s==='spier'?.3:s==='vet'?a.L?.s>0?.1:.2:a.L?.s>0?.2:.3;
+  return s==='verlies'?-.4:fat!=null&&fat<=14||a.L?.s<0?-.5:-.7;
 }
 /* Macro's voor een krachtsporter: genoeg eiwit om te herstellen, 0,8 gram vet per kg (binnen 0,6 tot 1), de rest koolhydraten voor je training. */
 const EIWIT={cut:2.2,main:1.8,bulk:1.8};
@@ -134,8 +153,15 @@ async function syncHealth(force){
   healthBusy=false;
 }
 /* ---------- Scherm Advies ---------- */
-const sgn=(n,d)=>(n<0?'−':'+')+f(Math.abs(n),d);
+const sgn=(n,d)=>{const r=+n.toFixed(d);return(r<0?'−':r>0?'+':'')+f(Math.abs(r),d)};
 const stamp=()=>HEALTH?dname(HEALTH.labels.at(-1),{day:'numeric',month:'long'}).toLowerCase():'';
+function compText(a){
+  const c=a.comp,k=x=>sgn(x,1)+' kg',trial=trialOn(today())?' Tijdens je proef blijft je doel vast; daarna telt dit mee.':'';
+  if(!c){const d=plus(compFrom(),28);return['Spier of vet: nog te vroeg',d>today()?`Vanaf ongeveer ${dlong(d)} zie je hier of je vooral spier of vet aankomt. Weeg je liefst elke ochtend.`:'Er zijn te weinig wegingen met een vetpercentage. Weeg je liefst elke ochtend.']}
+  const n=`In ${c.weeks} weken: gewicht ${k(c.w)}, vetvrije massa ${k(c.l)}, vet ${k(c.f)}.`,bulk=a.ph==='bulk',cut=a.ph==='cut';
+  const T={vet:['Je komt vooral vet aan',bulk?' Daarom gaat het aankomen rustiger.':''],spier:['Je komt vooral vetvrije massa aan',bulk?' Er is dus ruimte voor een iets groter overschot.':''],verlies:['Je verliest ook vetvrije massa',cut?' Daarom gaat het afvallen rustiger.':''],vetverlies:['Je verliest vooral vet',cut?' Zo hoort het.':''],ruil:['Je ruilt vet in voor vetvrije massa',' Je gewicht blijft gelijk, maar je lichaam verandert wel.'],gemengd:['Spier of vet: geen duidelijk verschil',' Je calorieën veranderen hierdoor niet.']}[c.s];
+  return[T[0],n+T[1]+(c.s==='gemengd'?'':trial)+' Vocht telt mee in vetvrije massa.'];
+}
 function reasons(){
   const a=advice(),e=energy(),R=[],fat=a.fat,L=a.L,b=x=>f(x+a.off,1);
   if(fat==null)R.push(['Vetpercentage onbekend','Zonder vetpercentage kan ik geen richting kiezen. Koppel je health dashboard of vul het in bij Instellingen.']);
@@ -144,6 +170,7 @@ function reasons(){
   else R.push([`Je vetpercentage is ${f(fat,1)}%`,a.rest?'Je cut duurt lang genoeg of kost je kracht. Eet twee weken op onderhoud en ga dan verder.':'Je zit in het midden en wordt op onderhoud nog sterker. Dan is aankomen of afvallen nu niet nodig.']);
   if(e){const w=e.week/(weight()||80)*100;R.push([Math.abs(w)<.12?'Je gewicht staat stil':w>0?'Je komt aan':'Je valt af',`${sgn(e.week,2)} kg per week over de laatste weken, bij gemiddeld ${f(e.intake,0)} kcal per dag.${e.est?` ${e.est===1?'Eén dag is':e.est+' dagen zijn'} deels geschat en ${e.est===1?'telt':'tellen'} minder zwaar mee.`:''}${a.ph==='bulk'&&w<.12?' Zonder overschot groei je op jouw niveau maar langzaam.':''}`])}
   if(L)R.push([L.s>0?'Je wordt sterker':L.s<0?'Je kracht loopt terug':'Je kracht is wisselend',`Over 12 weken gaan ${L.up} van de ${L.n} oefeningen vooruit, ${L.down} achteruit en staan er ${L.n-L.up-L.down} stil.${a.ph==='bulk'?L.s>0?' Een klein overschot is dan genoeg.':' Daarom krijg je een iets groter overschot.':a.ph==='cut'&&L.s<0?' Daarom gaat het afvallen rustiger.':''}`]);
+  if(fat!=null&&HEALTH)R.push(compText(a));
   if(a.ready!=null&&a.ready<50)R.push(['Je herstel is matig',`Je herstelscore was de laatste twee weken gemiddeld ${f(a.ready,0)} van 100. ${a.ph==='cut'?'Let op dat je tekort niet te groot wordt.':'Meer koolhydraten helpen, maar slaap en rust tellen zwaarder.'}`]);
   return R;
 }
@@ -161,6 +188,6 @@ const planView=()=>{
   <ul class="list" style="margin-top:10px">${[['prot','Eiwit',4,`${f(p.prot/p.kg,1)} gram per kg. Genoeg voor herstel${p.ph==='cut'?', en extra om spieren te houden tijdens het cutten':', meer levert weinig op'}.`],['fat','Vet',9,`${f(p.fat/p.kg,1)} gram per kg. Sporters houden meestal 0,6 tot 1 aan. Zo blijft er meer over voor koolhydraten.`],['carb','Koolhydraten',4,`${f(p.carb/p.kg,1)} gram per kg. Alles wat overblijft, als brandstof voor je training.`]].map(([k,n,q,x])=>`<li class="row" style="padding:10px 0"><span class="g"><b>${n}</b><br><span class="soft sm">${x}</span></span><span class="r"><b class="num">${f(p[k],0)} g</b><br><span class="soft sm">${f(p[k]*q/p.kcal*100,0)}%</span></span></li>`).join('')}</ul>
   <p style="margin-top:12px">${p.ph==='bulk'?`Je bulkt door tot je weegschaal ongeveer ${f(GRENS.bulkTot+a.off,0)}% vet aangeeft.`:p.ph==='cut'?`Je cut door tot ongeveer ${f(GRENS.cutTot+a.off,0)}% vet, met na 12 weken twee weken onderhoud.`:'Elke week kijk ik of een andere richting beter past.'} De app rekent elke week opnieuw. De volgende keer is ${dname(plus(p.at,7),{weekday:'long',day:'numeric',month:'long'}).toLowerCase()}.</p>
   <button class="wide" style="margin-top:12px" data-a="replan">Nu opnieuw berekenen</button>
-  <p class="soft sm" style="margin-top:16px">${HEALTH?`Cijfers uit je health dashboard tot en met ${stamp()}.`:'Nog geen cijfers uit je health dashboard.'} ${esc(healthErr)} Tempo, eiwit en vet volgen de adviezen voor krachtsporters van <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6680710/" target="_blank" rel="noopener">Iraki e.a. (2019)</a> en <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4033492/" target="_blank" rel="noopener">Helms e.a. (2014)</a>. De vetgrenzen zijn een eigen keuze. Een weegschaal meet je vetpercentage niet precies. Dit is geen medisch advies.</p>`;
+  <p class="soft sm" style="margin-top:16px">${HEALTH?`Cijfers uit je health dashboard tot en met ${stamp()}.`:'Nog geen cijfers uit je health dashboard.'} ${esc(healthErr)} Tempo, eiwit en vet volgen de adviezen voor krachtsporters van <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6680710/" target="_blank" rel="noopener">Iraki e.a. (2019)</a> en <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4033492/" target="_blank" rel="noopener">Helms e.a. (2014)</a>. De vetgrenzen zijn een eigen keuze en gelden voor het vetpercentage van openScale. Een weegschaal meet dat niet precies. Dit is geen medisch advies.</p>`;
   return h;
 };
