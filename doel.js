@@ -130,8 +130,8 @@ const dlong=d=>dname(d,{day:'numeric',month:'long'}).toLowerCase();
 const trialFast=()=>trialPace()>.3;
 const trialCard=()=>{
   const t=trialLive();if(!t)return'';
-  if(trialFast())return`<button class="adv" data-a="go" data-id="plan"><small>Je proef met extra eten</small><b>Je komt te snel aan</b><span class="sm">${sgn(trialPace(),2)} kg per week. De afspraak was hooguit 0,3. Tik om de proef te stoppen.</span></button>`;
-  if(today()>t.to&&today()<=plus(t.to,14))return`<button class="adv" data-a="go" data-id="plan"><small>Je proef met extra eten</small><b>De 8 weken zijn voorbij</b><span class="sm">Vraag Claude om je kracht en gewicht met de weken ervoor te vergelijken.</span></button>`;
+  if(trialFast())return`<button class="adv" data-a="go" data-id="plan">${tegel('lamp','var(--c-carb)')}<small>Je proef met extra eten</small><b>Je komt te snel aan</b><span class="sm">${sgn(trialPace(),2)} kg per week. De afspraak was hooguit 0,3. Tik om de proef te stoppen.</span></button>`;
+  if(today()>t.to&&today()<=plus(t.to,14))return`<button class="adv" data-a="go" data-id="plan">${tegel('lamp','var(--c-carb)')}<small>Je proef met extra eten</small><b>De 8 weken zijn voorbij</b><span class="sm">Vraag Claude om je kracht en gewicht met de weken ervoor te vergelijken.</span></button>`;
   return'';
 };
 function trialView(){
@@ -175,7 +175,7 @@ function reasons(){
   return R;
 }
 const uitleg=p=>`Je onderhoud is ongeveer ${f(p.tdee,0)} kcal${p.err?` (${f(Math.max(50,Math.round(p.err/10)*10),0)} meer of minder)`:p.src==='formule'?', een ruwe schatting uit je gewicht':''}. ${p.rate?`Voor ${sgn(p.rate,1)}% per week (${sgn(p.rate*p.kg/100,2)} kg) komt daar ${f(Math.abs(p.kcal-p.tdee),0)} kcal ${p.rate>0?'bij':'af'}.`:'Daar blijf je op zitten.'}`;
-const planCard=()=>{const c=C(),a=advice();if(!planOn())return'';const p=c.plan;return`<button class="adv" data-a="go" data-id="plan"><small>${p.chosen?'Jouw keuze':'Mijn advies'}</small><b>${cap(FASE[p.ph])} op ${f(goal('kcal'),0)} kcal</b><span class="sm">${trialNext()?`Vanaf ${dlong(c.trial.from)} ${f(c.trial.kcal,0)} kcal, 8 weken lang. `:trialOn(today())?`Proef tot en met ${dlong(c.trial.to)}. `:''}${p.chosen&&a.ph!==p.ph?`Let op: ik raad ${FASE[a.ph]} aan. `:reasons().slice(0,1).map(r=>r[0]+'. ').join('')}Bekijk waarom.</span></button>`};
+const planCard=()=>{const c=C(),a=advice();if(!planOn())return'';const p=c.plan;return`<button class="adv" data-a="go" data-id="plan">${tegel('lamp','var(--c-carb)')}<small>${p.chosen?'Jouw keuze':'Mijn advies'}</small><b>${cap(FASE[p.ph])} op ${f(goal('kcal'),0)} kcal</b><span class="sm">${trialNext()?`Vanaf ${dlong(c.trial.from)} ${f(c.trial.kcal,0)} kcal, 8 weken lang. `:trialOn(today())?`Proef tot en met ${dlong(c.trial.to)}. `:''}${p.chosen&&a.ph!==p.ph?`Let op: ik raad ${FASE[a.ph]} aan. `:reasons().slice(0,1).map(r=>r[0]+'. ').join('')}Bekijk waarom.</span></button>`};
 const planView=()=>{
   const c=C(),p=c.plan,a=advice(),self=c.phase==='self';
   let h=back('Jouw doel');

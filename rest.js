@@ -88,7 +88,7 @@ function restSheet(at=0){
   s+=`<div class="menu" style="margin-top:14px">${L.length>3?`<button class="wide" data-a="restMore">${at+3<L.length?'Andere ideeën':'Terug naar de eerste ideeën'}</button>`:''}<button class="wide" data-a="close">Sluiten</button></div><p class="soft sm" style="margin-top:12px">Je hoeft niet precies op je doel uit te komen. Een dag er iets onder is geen probleem.</p>`;
   sheet(s);
 }
-const restCard=(d=today())=>{const r=restLeft(d);return r.t.kc>0&&r.left.kcal>=100?`<button class="adv" data-a="rest" data-id="${d}"><small>Nog ${f(r.left.kcal,0)} kcal over</small><b>Wat past er nog?</b><span>${d>today()?'Ideeën voor deze geplande dag.':'Ideeën die passen bij je dag van vandaag.'}</span></button>`:''};
+const restCard=(d=today())=>{const r=restLeft(d);return r.t.kc>0&&r.left.kcal>=100?`<button class="adv" data-a="rest" data-id="${d}">${tegel('bord','var(--c-carb)')}<small>Nog ${f(r.left.kcal,0)} kcal over</small><b>Wat past er nog?</b><span>${d>today()?'Ideeën voor deze geplande dag.':'Ideeën die passen bij je dag van vandaag.'}</span></button>`:''};
 const REST={
 rest(e){restDay=e.id||today();restSheet()},
 restMore(){const n=restNow.at+3;restNow.at=0;if(n<restNow.L.length)restSheet(n);else{restSheet()}},

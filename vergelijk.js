@@ -28,7 +28,7 @@ function compare(d){
   const sum=cron.reduce((s,c)=>s.map((a,i)=>a+c.v[i]),[0,0,0,0]);
   return{ok:L.filter(c=>c.app||c.man),miss:L.filter(c=>!c.app&&!c.man),extra:items.filter(i=>!used.has(i.id)),sum,app:vier(items),n:cron.length};
 }
-const cmpCard=d=>{if(!cmpDays().includes(d))return'';const r=compare(d);return`<button class="adv" data-a="cmp" data-id="${d}"><small>Vergelijken met Cronometer</small><b>${r.ok.length} van de ${r.n} afgestreept</b><span class="sm">${r.miss.length?`${r.miss.length} ${r.miss.length===1?'product staat':'producten staan'} nog niet in deze app. Bekijk welke.`:'Alles uit Cronometer staat ook in deze app.'}</span></button>`};
+const cmpCard=d=>{if(!cmpDays().includes(d))return'';const r=compare(d);return`<button class="adv" data-a="cmp" data-id="${d}">${tegel('trend','var(--c-prot)')}<small>Vergelijken met Cronometer</small><b>${r.ok.length} van de ${r.n} afgestreept</b><span class="sm">${r.miss.length?`${r.miss.length} ${r.miss.length===1?'product staat':'producten staan'} nog niet in deze app. Bekijk welke.`:'Alles uit Cronometer staat ook in deze app.'}</span></button>`};
 const cmpView=()=>{
   const D=cmpDays(),d=D.includes(V.cd)?V.cd:D[0];
   if(!d)return back('Vergelijken')+'<p>Er zijn geen dagen die in Cronometer en in deze app staan. Stop je met Cronometer, dan is dat precies de bedoeling.</p>';

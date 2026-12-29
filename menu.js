@@ -190,8 +190,8 @@ function shopView(){
 }
 function menuCard(){
   const x=menuOf().days[today()],L=menuDays().filter(d=>d>today());
-  if(x?.din){const r=recipe(x.din.id);return`<button class="adv" data-a="mnTon"><small>Vanavond uit je weekmenu</small><b>${esc(placed(today(),'din')[0]?.rn||r?.n||'Avondeten')}</b><span>${isRest(today())?'Al gekookt. ':r?.min?r.min+' minuten. ':''}Tik voor het recept.</span></button>`}
-  return`<button class="adv" data-a="weekmenu"><small>Weekmenu</small><b>${L.length?`${L.length} ${L.length>1?'dagen':'dag'} gepland`:'Wat eet je deze week?'}</b><span>${L.length?'Bekijk je menu en boodschappenlijst.':'Avondeten en tussendoortjes die passen bij je doel, met boodschappenlijst.'}</span></button>`;
+  if(x?.din){const r=recipe(x.din.id);return`<button class="adv" data-a="mnTon">${tegel('avond','var(--c-prot)')}<small>Vanavond uit je weekmenu</small><b>${esc(placed(today(),'din')[0]?.rn||r?.n||'Avondeten')}</b><span>${isRest(today())?'Al gekookt. ':r?.min?r.min+' minuten. ':''}Tik voor het recept.</span></button>`}
+  return`<button class="adv" data-a="weekmenu">${tegel('agenda','var(--c-prot)')}<small>Weekmenu</small><b>${L.length?`${L.length} ${L.length>1?'dagen':'dag'} gepland`:'Wat eet je deze week?'}</b><span>${L.length?'Bekijk je menu en boodschappenlijst.':'Avondeten en tussendoortjes die passen bij je doel, met boodschappenlijst.'}</span></button>`;
 }
 const MENU={
 weekmenu(){V.ms=0;go('menu')},shop:()=>go('shop'),

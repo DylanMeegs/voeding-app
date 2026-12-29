@@ -60,7 +60,7 @@ function weekView(){
 /* Van maandag tot en met woensdag staat het rapport van vorige week op Overzicht. */
 function weekCard(){
   const m=plus(monday(today()),-7),L=weekLog(m);if(wd(today())>2||L.length<3)return'';const t=avg(L);
-  return`<button class="adv" data-a="week" data-id="${m}"><small>Weekrapport van vorige week</small><b>Gemiddeld ${f(t.v.kcal,0)} kcal</b><span>Wat goed ging en waar je deze week op let.</span></button>`;
+  return`<button class="adv" data-a="week" data-id="${m}">${tegel('trend','var(--c-kcal)')}<small>Weekrapport van vorige week</small><b>Gemiddeld ${f(t.v.kcal,0)} kcal</b><span>Wat goed ging en waar je deze week op let.</span></button>`;
 }
 const WEEK={
 week(e){const m=e.id||(weekLog(monday(today())).length>=3?monday(today()):plus(monday(today()),-7));go('week',{wm:m,wf:V.v})},
