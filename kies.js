@@ -52,8 +52,6 @@ function daySheet(){
   <h3 style="font-size:18px;margin-top:16px">Een andere dag hierheen kopiëren</h3><div class="menu">${day(p).items.length?`<button class="wide" data-a="dayPrev">Vorige dag overnemen (${k(p)})</button>`:'<p class="soft sm">De vorige dag is leeg.</p>'}</div>
   <label>Of kies zelf een dag<input id="df" type="date" value="${plus(d,-7)}"></label><button class="wide" data-a="dayIn">Gekozen dag overnemen</button>`);
 }
-/* De knoppen onder de balken in je dagboek. */
-const dayTools=(d,n)=>`<div class="dtools">${n&&d<=today()?`<button data-a="report" data-id="${d}">Dagrapport</button>`:''}${!n&&day(plus(d,-1)).items.length?'<button data-a="dayPrev">Vorige dag overnemen</button>':''}<button data-a="copyDay">Dag kopiëren</button>${n?'<button data-a="selOn">Selecteren</button>':''}</div>`;
 const KIES={
 selOn:()=>selStart([]),
 selFrom:e=>selStart([e.k]),
