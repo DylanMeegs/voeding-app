@@ -37,7 +37,9 @@ function moments(d){
 }
 /* Keuze van maaltijd, dag en tijd, voor als je niet vanuit een maaltijd toevoegt. */
 const inPlace=()=>V.v!=='add';
-function setPlace(){if(inPlace())Object.assign(V,{tpl:null,grp:null,date:today(),meal:guessMeal(),tm:null})}
+/* Vanuit een dag (dagboek, scan, nieuw product) blijft die dag staan. Vanuit Inzicht of Producten is het vandaag. */
+const DAYVIEW=['diary','add','food','label','plate','grof','sup'];
+function setPlace(){if(inPlace())Object.assign(V,{tpl:null,grp:null,date:DAYVIEW.includes(V.v)&&!(V.v==='food'&&V.from==='foods')?V.date:today(),meal:guessMeal(),tm:null})}
 const mealOpts=(d,id)=>mealIds(d).filter(m=>m.id!=='cron').map(m=>`<option value="${esc(m.id)}" ${m.id===id?'selected':''}>${esc(m.name)}</option>`).join('');
 const timeField=()=>isIntra(mealOf(V.date,V.meal))?'<p class="soft sm" style="align-self:center">Wordt verdeeld over je training.</p>':`<label>Tijd<input type="time" data-c="addTime" value="${curT()}"></label>`;
 const placeHtml=()=>`<label class="full">Maaltijd<select data-c="addMeal">${mealOpts(V.date,V.meal)}</select></label><label>Dag<input type="date" data-c="addDate" value="${V.date}"></label>${timeField()}`;

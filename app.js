@@ -512,7 +512,7 @@ function render(top){
 }
 /* De terugknop van Android sluit eerst een venster, gaat dan naar Overzicht en sluit daarna de app. */
 function hist(){const want=V.v!=='diary'||V.sel||V.date!==today()||$('#dlg').open,on=!!history.state?.away;if(want&&!on)history.pushState({away:1},'');else if(!want&&on&&!leaving){leaving=true;history.back()}}
-addEventListener('popstate',()=>{if(leaving){leaving=false;hist();return}if($('#dlg').open){closeSheet(true);hist();return}if(V.sel){V.sel=null;render();hist();return}if(V.v!=='diary'||V.date!==today()){V.v='diary';V.date=today();V.tpl=V.grp=null;render(true)}});
+addEventListener('popstate',()=>{if(leaving){leaving=false;hist();return}if($('#dlg').open){closeSheet(true);hist();return}if(V.sel){V.sel=null;render();hist();return}if(V.v!=='diary'||V.date!==today()){if(V.v==='diary'||!DAYVIEW.includes(V.v)||V.v==='food'&&V.from==='foods')V.date=today();V.v='diary';V.tpl=V.grp=null;render(true)}});
 function go(v,o={}){V.more=false;V.sel=null;if(!['add','food','label','plate'].includes(v)||V.v!=='add'&&v==='add'&&!['food','label','plate'].includes(V.v))V.tm=null;if(!['add','food','label','plate'].includes(v))V.grp=null;$('#toast').textContent='';if(!['label','plate','food','sup'].includes(v))V.sh={};V.from=V.v;Object.assign(V,o,{v});V.err='';closeSheet(true);render(true)}
 let stopCam=null;
 /* Laat de AI de ontbrekende stoffen van een product schatten. Geeft het aantal ingevulde waarden terug. */
