@@ -71,7 +71,7 @@ function dayCopy(from,to,n=1,how){
 function daySheet(){
   const d=V.date,has=day(d).items.length,p=plus(d,-1),k=x=>f(total(day(x).items).v.kcal,0)+' kcal';
   sheet(`<h3>Dag kopiëren</h3>${has?`<p class="soft sm">${cap(dayWord(d))}, ${k(d)}</p><div class="menu">${d!==today()?'<button class="pri wide" data-a="dayToday">Deze dag naar vandaag kopiëren</button>':''}<button class="wide" data-a="dayOut">Deze dag naar andere dagen kopiëren</button></div>`:''}
-  <h3 style="font-size:18px;margin-top:16px">Een andere dag hierheen kopiëren</h3><div class="menu">${day(p).items.length?`<button class="wide" data-a="dayPrev">Vorige dag overnemen (${k(p)})</button>`:'<p class="soft sm">De vorige dag is leeg.</p>'}</div>
+  <h3 style="font-size:16px;margin-top:16px">Een andere dag hierheen kopiëren</h3><div class="menu">${day(p).items.length?`<button class="wide" data-a="dayPrev">Vorige dag overnemen (${k(p)})</button>`:'<p class="soft sm">De vorige dag is leeg.</p>'}</div>
   <label>Of kies zelf een dag<input id="df" type="date" value="${plus(d,-7)}"></label><button class="wide" data-a="dayIn">Gekozen dag overnemen</button>`);
 }
 const KIES={

@@ -25,7 +25,7 @@ function dayMoments(d,kc){
 }
 function reportView(){
   const d=V.rd,t=avg([d]),open=d===today(),full=logged(d),sc=scores(t);
-  let h=back('Dagrapport')+`<div class="dn" style="padding:0 0 12px"><button data-a="repDate" data-n="-1" aria-label="Vorige dag">‹</button><button data-a="repPick">${cap(dname(d,{weekday:'short',day:'numeric',month:'short'}))}</button><button data-a="repDate" data-n="1" aria-label="Volgende dag" ${d>=today()?'disabled':''}>›</button></div>`;
+  let h=back('Dagrapport')+`<div class="dn" style="padding:0 0 12px"><button data-a="repDate" data-n="-1" aria-label="Vorige dag">${gi('links')}</button><button data-a="repPick">${cap(dname(d,{weekday:'short',day:'numeric',month:'short'}))}</button><button data-a="repDate" data-n="1" aria-label="Volgende dag" ${d>=today()?'disabled':''}>${gi('rechts')}</button></div>`;
   if(!t.kc)return h+`<p class="soft">Op deze dag heb je niets ingevuld.</p><button class="wide" style="margin-top:14px" data-a="toDay" data-id="${d}">Naar het dagboek</button>`;
   if(open)h+='<p class="note">Je dag is nog niet voorbij. Dit is de stand tot nu toe.</p>';
   else if(!full)h+='<p class="note">Deze dag lijkt niet volledig ingevuld. Het rapport kan daardoor te laag uitvallen.</p>';
@@ -50,7 +50,7 @@ function reportView(){
 const reportCard=()=>onDay(plus(today(),-1),reportCardOf);
 function reportCardOf(){
   const y=plus(today(),-1);if(!logged(y))return'';const t=avg([y]),s=scores(t);
-  return`<button class="adv" data-a="report" data-id="${y}">${tegel('trend','var(--c-fat)')}<small>Dagrapport van gisteren</small><b>${s.all==null?f(t.v.kcal,0)+' kcal':cap(word(s.all))+', '+s.all+' van de 100'}</b><span>${f(t.v.kcal,0)} van ${f(goal('kcal'),0)} kcal en ${f(t.v.prot,0)} g eiwit</span></button>`;
+  return`<button class="adv" data-a="report" data-id="${y}">${gi('trend')}<small>Dagrapport van gisteren</small><b>${s.all==null?f(t.v.kcal,0)+' kcal':cap(word(s.all))+', '+s.all+' van de 100'}</b><span>${f(t.v.kcal,0)} van ${f(goal('kcal'),0)} kcal en ${f(t.v.prot,0)} g eiwit</span></button>`;
 }
 const REPORT={
 report:e=>go('report',{rd:e.id>today()?today():e.id,rf:V.v}),

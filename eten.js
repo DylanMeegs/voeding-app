@@ -79,7 +79,7 @@ function foodsRes(){
   const q=V.q.trim(),w=norm(q).split(/\s+/).filter(Boolean),M=Object.entries(S.meals).sort((a,b)=>a[1].name.localeCompare(b[1].name));
   if(!w.length){
     let h=`<div class="chips" style="margin-top:14px"><button data-a="tab" data-id="meals" aria-pressed="${V.tab==='meals'}">Mijn maaltijden</button><button data-a="tab" data-id="foods" aria-pressed="${V.tab==='foods'}">Mijn producten</button></div>`;
-    if(V.tab==='meals')return h+`<ul class="list" style="margin-top:14px">${M.map(([id,m])=>mealRow(id,m)).join('')}</ul>${M.length?'':'<p class="soft">Een vaste maaltijd voeg je met één tik toe, of laat je elke dag vanzelf invullen. Je kunt ook een maaltijd uit je dagboek bewaren via ⋯.</p>'}<button class="wide" style="margin-top:14px" data-a="newTpl">Nieuwe maaltijd</button>`;
+    if(V.tab==='meals')return h+`<ul class="list" style="margin-top:14px">${M.map(([id,m])=>mealRow(id,m)).join('')}</ul>${M.length?'':'<p class="soft">Een vaste maaltijd voeg je met één tik toe, of laat je elke dag vanzelf invullen. Je kunt ook een maaltijd uit je dagboek bewaren: tik in je dagboek op de naam van het eetmoment.</p>'}<button class="wide" style="margin-top:14px" data-a="newTpl">Nieuwe maaltijd</button>`;
     const u=usage(),L=Object.values(S.foods).filter(x=>!x.hide).sort((a,b)=>(b.fav||0)-(a.fav||0)||(u[b.id]?.n||0)-(u[a.id]?.n||0)||a.n.localeCompare(b.n));
     return h+`<ul class="list" style="margin-top:14px">${L.map(foodRow).join('')}</ul>${L.length?'':'<p class="soft">Producten die je gebruikt of zelf toevoegt, komen hier te staan.</p>'}`;
   }

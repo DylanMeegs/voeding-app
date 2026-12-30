@@ -39,7 +39,7 @@ function weekBars(m){
 }
 function weekView(){
   const m=V.wm,L=weekLog(m),now=monday(today()),t=L.length?avg(L):null,q=plus(m,-7),QL=weekLog(q),p=QL.length>=3?avg(QL):null,run=m===now;
-  let h=back('Weekrapport')+`<div class="dn" style="padding:0 0 12px"><button data-a="weekGo" data-n="-7" aria-label="Vorige week">‹</button><b style="text-align:center;flex:1">Week ${weekNr(m)}<br><span class="soft sm" style="font-weight:400">${dt(m).toLocaleDateString('nl-NL',{day:'numeric',month:'short'})} t/m ${dt(plus(m,6)).toLocaleDateString('nl-NL',{day:'numeric',month:'short'})}</span></b><button data-a="weekGo" data-n="7" aria-label="Volgende week" ${run?'disabled':''}>›</button></div>`;
+  let h=back('Weekrapport')+`<div class="dn" style="padding:0 0 12px"><button data-a="weekGo" data-n="-7" aria-label="Vorige week">${gi('links')}</button><b style="text-align:center;flex:1">Week ${weekNr(m)}<br><span class="soft sm" style="font-weight:400">${dt(m).toLocaleDateString('nl-NL',{day:'numeric',month:'short'})} t/m ${dt(plus(m,6)).toLocaleDateString('nl-NL',{day:'numeric',month:'short'})}</span></b><button data-a="weekGo" data-n="7" aria-label="Volgende week" ${run?'disabled':''}>${gi('rechts')}</button></div>`;
   h+=weekBars(m);
   if(!t)return h+`<p class="note">${run?'Deze week heeft nog geen volledig ingevulde dag. Vandaag telt pas mee als hij voorbij is.':'In deze week staat geen volledig ingevulde dag.'}</p>`;
   const sc=scores(t),P=weekPoints(m,L,t),ds=(a,b,u,d=0)=>{const x=a-b;return Math.abs(x)<(d?.05:1)?`gelijk`:`${x>0?'+':'−'}${f(Math.abs(x),d)}${u}`};
@@ -60,7 +60,7 @@ function weekView(){
 /* Van maandag tot en met woensdag staat het rapport van vorige week op Overzicht. */
 function weekCard(){
   const m=plus(monday(today()),-7),L=weekLog(m);if(wd(today())>2||L.length<3)return'';const t=avg(L);
-  return`<button class="adv" data-a="week" data-id="${m}">${tegel('trend','var(--c-kcal)')}<small>Weekrapport van vorige week</small><b>Gemiddeld ${f(t.v.kcal,0)} kcal</b><span>Wat goed ging en waar je deze week op let.</span></button>`;
+  return`<button class="adv" data-a="week" data-id="${m}">${gi('trend')}<small>Weekrapport van vorige week</small><b>Gemiddeld ${f(t.v.kcal,0)} kcal</b><span>Wat goed ging en waar je deze week op let.</span></button>`;
 }
 const WEEK={
 week(e){const m=e.id||(weekLog(monday(today())).length>=3?monday(today()):plus(monday(today()),-7));go('week',{wm:m,wf:V.v})},
