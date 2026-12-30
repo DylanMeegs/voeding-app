@@ -226,3 +226,4 @@ dialog{border-radius:24px 24px 0 0;padding:24px 16px calc(24px + env(safe-area-i
 #nav::before,.duim::before,.grbar::before{content:"";position:absolute;inset:-48px;z-index:-1;-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5)}}
 .duim button:first-child{white-space:nowrap;padding:0 8px}
 @media (max-width:379px){.duim button{padding:0 8px}.duim .meerk{width:44px}}
+.mt small{display:block}.mt .tm{font-weight:600;color:var(--ink);white-space:nowrap}
