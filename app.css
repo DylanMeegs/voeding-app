@@ -234,3 +234,4 @@ main:has(.rail){padding-bottom:270px}body:has(.rail) #toast{bottom:calc(222px + 
 body::after{content:"";position:fixed;z-index:1;left:0;right:0;bottom:0;height:calc(74px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,light-dark(#eef6ef,#07130f) 62%);pointer-events:none}
 /* Het rood van verwijderen mag niet onder de scheidingslijn door schijnen */
 .sw{background-clip:padding-box!important}
+#toast br+button{padding-left:0;margin-right:14px}

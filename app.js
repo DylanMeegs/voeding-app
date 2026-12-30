@@ -527,7 +527,8 @@ function closeSheet(quiet){stopCam?.();stopCam=null;if($('#dlg').open)$('#dlg').
 $('#dlg').addEventListener('click',e=>{if(e.target===$('#dlg'))closeSheet()});
 $('#dlg').addEventListener('cancel',e=>{e.preventDefault();closeSheet()});
 let tt=0,undo=null;
-function toast(t,u){undo=u;$('#toast').innerHTML=esc(t)+(u?'<button data-a="undo">Ongedaan maken</button>':'');clearTimeout(tt);tt=setTimeout(()=>$('#toast').textContent='',u?7000:3500)}
+let extraDoe=null;
+function toast(t,u,x){undo=u;extraDoe=x?.[1];$('#toast').innerHTML=esc(t)+(x?`<br><button data-a="toastX">${esc(x[0])}</button>`:'')+(u?'<button data-a="undo">Ongedaan maken</button>':'');clearTimeout(tt);tt=setTimeout(()=>$('#toast').textContent='',x?12000:u?7000:3500)}
 const confirmBox=(t,b,fn,x='')=>{V.yes=fn;sheet(`<h3>${esc(t)}</h3>${x?`<p>${esc(x)}</p>`:''}<button class="wide warn" data-a="yes">${esc(b)}</button><button class="wide" data-a="close">Annuleren</button>`)};
 /* ---------- Hoeveelheid kiezen ---------- */
 let A=null;
@@ -658,7 +659,7 @@ const setTpl=fn=>{const m=copy(S.meals[V.tid]);fn(m);put('meals/'+V.tid,m)};
 const DO={...ROW,...KIES,...REPORT,...MICDO,...REST,...CHECK,...SUP,...GROF,...ZEKER,...MACDO,...FOTO,...WEEK,...MENU,
 tabGo:e=>go(e.id,{tpl:null,q:'',off:null,...(e.id==='diary'?{date:today()}:{})}),go:e=>go(e.id,e.id==='plate'&&!V.sh?{sh:{}}:{}),
 back(){const f=V.from;V.sh={};if(V.v==='sup')return supBack();if(V.v==='shop')return go('menu');if(V.v==='menu')return go('home');if(V.v==='grof')return go(f==='add'?'add':f==='home'?'home':'diary');if(V.v==='week')return go(V.wf==='report'||V.wf==='diary'?'diary':'home');if(V.v==='report'&&f==='week')return go('week');if(V.v==='food'&&V.after)return go('add');if(V.v==='plan')return go('home');if(V.v==='cmp')return go(f==='diary'?f:'home');if(V.v==='add')return V.tpl&&V.tb?.tid===V.tpl?tplBack():V.tpl?go('foods',{tpl:null}):go('diary');if(V.v==='plate')return go('add');if(V.v==='label')return go('food');if(V.v==='report')return go(V.rf==='home'?'home':'diary');if(V.v==='nuts')return V.nr?go('report'):go(V.nd?'diary':'home');if(V.v==='food')return go(f==='diary'||f==='add'||f==='report'?f:'foods');go('home')},
-dagMeer(){const d=V.date,n=day(d).items.length;sheet(`<h3>${cap(dname(d))}</h3><div class="dagm">${dagActies(d,n).map(x=>knopA(x)).join('')}</div>`)},close:()=>closeSheet(),undo(){undo?.();undo=null;$('#toast').textContent=''},yes(){const y=V.yes;closeSheet(true);y();hist()},
+dagMeer(){const d=V.date,n=day(d).items.length;sheet(`<h3>${cap(dname(d))}</h3><div class="dagm">${dagActies(d,n).map(x=>knopA(x)).join('')}</div>`)},close:()=>closeSheet(),toastX(){const f=extraDoe;extraDoe=null;f?.()},undo(){undo?.();undo=null;$('#toast').textContent=''},yes(){const y=V.yes;closeSheet(true);y();hist()},
 period(e){V.period=+e.n;render()},
 date(e){V.date=plus(V.date,+e.n);render(true)},
 pickDate:()=>sheet(`<h3>Ga naar een dag</h3><input id="pd" type="date" data-c="goDate" value="${V.date}"><button class="wide" data-a="tabGo" data-id="diary">Vandaag</button>`),
