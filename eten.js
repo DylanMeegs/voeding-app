@@ -78,7 +78,7 @@ const mealRow=(id,m)=>`<li class="row"><button class="item g" data-a="tpl" data-
 const foodRow=x=>rowPlus(fItem(x,S.foods[x.id]&&!S.foods[x.id].hide?'editFood':'pick'),plusBtn('pick',x.id,x.n));
 const kop=t=>`<h2 style="font-size:20px;margin-top:18px">${t}</h2>`;
 function foodsRes(){
-  const q=V.q.trim(),w=norm(q).split(/\s+/).filter(Boolean),M=Object.entries(S.meals).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+  const q=V.q.trim();if(asCode(q))return codeRes(asCode(q));const w=norm(q).split(/\s+/).filter(Boolean),M=Object.entries(S.meals).sort((a,b)=>a[1].name.localeCompare(b[1].name));
   if(!w.length){
     let h=`<div class="chips" style="margin-top:14px"><button data-a="tab" data-id="meals" aria-pressed="${V.tab==='meals'}">Mijn maaltijden</button><button data-a="tab" data-id="foods" aria-pressed="${V.tab==='foods'}">Mijn producten</button></div>`;
     if(V.tab==='meals')return h+`<ul class="list" style="margin-top:14px">${M.map(([id,m])=>mealRow(id,m)).join('')}</ul>${M.length?'':'<p class="soft">Een vaste maaltijd voeg je met één tik toe, of laat je elke dag vanzelf invullen. Je kunt ook een maaltijd uit je dagboek bewaren: tik in je dagboek op de naam van het eetmoment.</p>'}<button class="wide" style="margin-top:14px" data-a="newTpl">Nieuwe maaltijd</button>`;

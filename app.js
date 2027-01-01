@@ -485,7 +485,7 @@ const lastAmt=x=>{const u=usage()[x.id],p=x.p?.[0];return u?{g:u.g,...(u.u?{q:u.
 const offHtml=()=>!V.off?'':`<h2 style="font-size:20px;margin-top:18px">Winkelproducten</h2>${V.off.err?`<p>${esc(V.off.err)}</p>`:!V.off.l?'<p class="soft">Zoeken…</p>':V.off.l.length?`<ul class="list">${V.off.l.map(({h:x,k})=>`<li><button class="item" data-a="offPick" data-id="${esc(x.code)}"><span><b>${esc(x.product_name_nl||x.product_name)}</b><small>${[esc(cap(String((x.brands||[])[0]||'').replace(/^\w\w:/,'').replace(/-/g,' '))),esc(x.quantity)].filter(Boolean).join(' · ')}</small></span><span class="num">${k==null?'?':f(k,0)}</span></button></li>`).join('')}</ul>`:'<p class="soft">Niets gevonden. Maak het product zelf aan met Nieuw product.</p>'}`;
 function results(){
   if(V.v==='foods')return foodsRes();
-  const q=V.q.trim(),L=search(q,V.meal),w=norm(q);
+  const q=V.q.trim(),bc=asCode(q);if(bc)return codeRes(bc);const L=search(q,V.meal),w=norm(q);
   const F=q?[]:Object.values(S.foods).filter(x=>x.fav&&!x.hide).sort((a,b)=>(usage()[b.id]?.n||0)-(usage()[a.id]?.n||0)||a.n.localeCompare(b.n));
   const M=V.tpl||V.grp?[]:Object.entries(S.meals).filter(([,m])=>m.items.length&&!m.solo&&(!w||norm(m.name).includes(w)));
   let h='';
@@ -595,32 +595,6 @@ function copySheet(title,items,keepMeal,same){
   V.cp={items,keepMeal};
   sheet(`<h3>${esc(title)}</h3><label>Naar dag<input id="cd" type="date" value="${V.date===today()?plus(V.date,1):today()}"></label>${keepMeal?'':`<label>Maaltijd<select id="cm">${same?'<option value="">Zelfde maaltijd als nu</option>':''}${C().meals.filter(m=>!m.off).map(m=>`<option value="${m.id}" ${!same&&m.id===items[0].m?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label>`}<label>Aantal dagen achter elkaar<input id="cn" inputmode="numeric" value="1"></label><button class="pri wide" data-a="doCopy">Kopiëren</button>`);
 }
-/* ---------- Barcode ---------- */
-const FMT=['ean_13','ean_8','upc_a','upc_e'];let det=null;
-async function detector(){
-  if(det)return det;
-  try{if('BarcodeDetector'in window&&(await BarcodeDetector.getSupportedFormats()).includes('ean_13'))return det=new BarcodeDetector({formats:FMT})}catch{}
-  if(!window.BarcodeDetectionAPI)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='barcode.js';s.onload=ok;s.onerror=()=>no(Error('De barcodelezer laden lukte niet. Controleer je internet.'));document.head.append(s)});
-  const B=window.BarcodeDetectionAPI;B.prepareZXingModule({overrides:{locateFile:p=>p.endsWith('.wasm')?new URL('zxing_reader.wasm',location.href).href:p}});
-  return det=new B.BarcodeDetector({formats:FMT});
-}
-async function scan(){
-  sheet(`<h3>Scan de barcode</h3><video id="cam" muted playsinline></video><p id="smsg" role="status" class="sm">Camera starten…</p><form class="row" data-s="code"><input id="code" class="g" inputmode="numeric" placeholder="Of typ het nummer" aria-label="Barcode"><button>Zoek</button></form><div class="tools"><button data-a="torch" hidden>Lamp aan of uit</button><button data-a="close">Sluiten</button></div>`);
-  let on=true,st=null;stopCam=()=>{on=false;st?.getTracks().forEach(t=>t.stop())};
-  const say=t=>{const e=$('#smsg');if(e&&on)e.textContent=t};
-  try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}})}
-  catch{return say('De camera is niet beschikbaar. Geef de app toestemming voor de camera, of typ het nummer.')}
-  if(!on)return st.getTracks().forEach(t=>t.stop());
-  const v=$('#cam');v.srcObject=st;await v.play().catch(()=>{});
-  const tr=st.getVideoTracks()[0];if(tr.getCapabilities?.().torch){const b=$('[data-a=torch]');b.hidden=false;let l=false;b.onclick=()=>tr.applyConstraints({advanced:[{torch:l=!l}]}).catch(()=>{})}
-  let D;try{D=await detector()}catch(e){return say(e.message)}
-  say('Houd de streepjescode in beeld.');let last='';
-  while(on){
-    if(v.readyState>1){const r=await D.detect(v).catch(()=>[]),c=r[0]?.rawValue;if(on&&c&&checkEan(c)){if(c===last){navigator.vibrate?.(60);stopCam();return found(c)}last=c}}
-    await new Promise(r=>setTimeout(r,120));
-  }
-}
-const checkEan=c=>{if(!/^\d{8}$|^\d{12,13}$/.test(c))return false;if(c.length===8)return true;const d=c.padStart(13,'0').split('').map(Number);return(10-d.slice(0,12).reduce((a,x,i)=>a+x*(i%2?3:1),0)%10)%10===d[12]};
 async function found(code){
   stopCam?.();sheet(`<h3>Zoeken…</h3><p class="soft">Barcode ${esc(code)}</p>`);
   let x;try{x=await byCode(code)}catch(e){return sheet(`<h3>Zoeken lukte niet</h3><p>${esc(e.message)}</p><button class="pri wide" data-a="retry" data-id="${esc(code)}">Opnieuw proberen</button><button class="wide" data-a="own" data-id="${esc(code)}">Zelf invullen</button>`)}
@@ -669,10 +643,10 @@ nut(e){if(MACS.includes(e.id))return macSheet(e.id,{...nutT(),n:V.ni?.n});const 
   const rich=s.d?BASIS.filter(x=>x.t&&valOf(x,k)).map(x=>({x,a:valOf(x,k)*x.p[0][1]/100})).sort((a,b)=>b.a-a.a).slice(0,5):[];
   sheet(`<h3>${s.n}: ${sh(k,t.v[k])}</h3><p>${d?`Aanbevolen: ${sh(k,d)} per dag. `:''}${limit(k)?`Blijf onder ${sh(k,limit(k))} per dag. `:''}${s.ul?`Veilige bovengrens: ${sh(k,s.ul)}. `:''}${t.est[k]>.05?`Ongeveer ${f(t.est[k]*100,0)}% hiervan is geschat.`:''}</p>${top.length?`<h3 style="font-size:16px">Waar het uit komt</h3><ul class="list">${top.map(c=>`<li class="row" style="padding:8px 0"><span class="g">${esc(c.x.n)}</span><span>${sh(k,c.a/n)} · ${f(c.r*100,0)}%</span></li>`).join('')}</ul>`:''}${rich.length?`<h3 style="font-size:16px">Goede bronnen</h3><ul class="list">${rich.map(c=>`<li class="row" style="padding:8px 0"><span class="g">${esc(c.x.n)} <span class="soft sm">${esc(c.x.p[0][0])}, ${f(c.x.p[0][1],0)} g</span></span><span>${sh(k,c.a)}</span></li>`).join('')}</ul>`:''}<button class="wide" data-a="close">Sluiten</button>`)},
 add:e=>go('add',{tpl:null,grp:null,q:'',off:null,meal:e.id||guessMeal(),...(V.v==='home'?{date:today()}:{})}),
-scan(){if(V.v==='home')Object.assign(V,{tpl:null,grp:null,date:today(),meal:guessMeal(),q:'',off:null});scan()},
-retry:e=>found(e.id),torch(){},
+scan(){if(V.v==='home')Object.assign(V,{tpl:null,grp:null,date:today(),meal:guessMeal(),q:'',off:null});return scan()},
+retry:e=>found(e.id),torch(){},camSwap(){},
 pick:e=>amount(food(e.id)),
-async off(){const q=V.q.trim();if(!q)return;const o=V.off={};$('#res').innerHTML=results();try{o.l=await offSearch(q)}catch(e){o.err=e.message}if(V.off===o&&$('#res'))$('#res').innerHTML=results()},
+async off(){const q=V.q.trim(),bc=asCode(q);if(!q)return;if(bc)return codeErr(bc)?toast(codeErr(bc)):found(bc);const o=V.off={};$('#res').innerHTML=results();try{o.l=await offSearch(q)}catch(e){o.err=e.message}if(V.off===o&&$('#res'))$('#res').innerHTML=results()},
 offPick:e=>found(e.id),
 step(e){const u=$('#au').value,i=$('#aq'),v=num(i.value)||0,s=u?.5:v>=100?10:5;i.value=String(Math.max(0,+(v+s*e.n).toFixed(2))).replace('.',',');prev()},
 addIt(){const r=readA();if(!r)return toast('Vul een hoeveelheid in.');const u=addItems([{f:keep(A.x),...r}]);if(V.grp){const id=V.grp.r;V.grp=null;go('diary');adjust(id);return}closeSheet(true);if(V.v==='add'){V.q='';V.off=null}render();toast(A.x.n+' toegevoegd aan '+(V.tpl?'je maaltijd':mName(V.date,V.meal).toLowerCase()),u)},
@@ -766,7 +740,7 @@ const SUBMIT={
 shAdd(){const t=$('#shx').value.trim();if(!t)return;setMenu(m=>m.xtra.push({id:uid(),t}));render();$('#shx').focus()},
 por(){const g=num($('#prg').value),n=$('#prn').value.trim();if(!n||!(g>0))return toast('Vul een naam en een gewicht in.');const id=keep(A.x),x=copy(S.foods[id]),e=A.entry;x.p=(x.p||[]).filter(p=>p[0]!==n).concat([[n,g]]);put('foods/'+id,x);const tm=V.tm,pl=[V.date,V.meal];amount(x,e);if(!e){V.tm=tm;[V.date,V.meal]=pl;if($('#place'))placeChange()}$('#au').value=n;$('#aq').value='1';prev()},
 off(){document.activeElement?.blur();DO.off()},
-code(){const c=$('#code').value.replace(/\D/g,'');if(c.length>=8)found(c);else $('#smsg').textContent='Een barcode heeft minstens 8 cijfers.'},
+code(){const c=$('#code').value.replace(/\D/g,''),e=codeErr(c);if(e)$('#smsg').textContent=e;else found(c)},
 extra(){const n=$('#ex').value.trim();if(!n)return;const o=copy(day(V.date));(o.extra??=[]).push({id:uid(),name:n});saveDay(V.date,o);closeSheet(true);render()},
 quick(){const v={};for(const k of['kcal','prot','carb','fat']){const a=num($('#q_'+k).value);if(a!=null)v[k]=a}v.kcal??=(v.prot||0)*4+(v.carb||0)*4+(v.fat||0)*9;if(!v.kcal)return toast('Vul de calorieën in.');const x=blank({n:$('#qn').value.trim()||'Snel ingevuld',v,p:[['1 keer',100]],s:'snel ingevuld'});put('foods/'+x.id,x);const u=addItems([{f:x.id,g:100,q:1,u:'1 keer'}]);closeSheet(true);render();toast('Toegevoegd',u)}
 };
@@ -798,7 +772,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.g){const i=G.items[+t.dataset.g],a=num(t.value);if(a>0){setQ(i,a);$('#gk'+t.dataset.g).textContent=f(kcalOf(i),0);$('#gs').innerHTML=adjSum()}}
   if(t.id==='rq')mealPrev();
   if(t.id==='aq'){A.ty=num(t.value);prev();const r=readA();if(r)A.g=r.g}
-  if(t.id==='q'){V.q=t.value;V.off=null;$('#res').innerHTML=results()}
+  if(t.id==='q'){V.q=t.value;V.off=null;$('#res').innerHTML=results();const c=asCode(t.value);if(c.length===13&&checkEan(c)){t.blur();found(c)}}
   if(t.id==='mq')$('#ml').innerHTML=micList(food(micId),t.value.trim());
   if(t.id==='lq'){const L=t.value.trim()?search(t.value,'').filter(x=>x.id[0]==='u'||x.id[0]==='n'):similar(V.d.n,V.d.v,8);$('#ll').innerHTML=L.slice(0,12).map(x=>fItem(x,'likeIt')).join('')}
   if(t.id==='desc'){const b=$('[data-a=ask],[data-a=share]');V.desc=t.value;if(b)b.disabled=!(V.desc.trim()||V.sh.p1)}

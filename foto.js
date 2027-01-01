@@ -14,11 +14,11 @@ async function shrink(file,max){
   try{await new Promise((ok,no)=>{i.onload=ok;i.onerror=()=>no(Error('foto'));i.src=u});return toJpeg(i,i.naturalWidth,i.naturalHeight,max)}finally{i.src='';URL.revokeObjectURL(u)}
 }
 function setShot(k,u){V.sh[k]=u;saveDraft();render()}
-async function snap(k,l){
+async function snap(k,l,want){
   const d=$('#desc');if(d)V.desc=d.value;
-  sheet(`<h3>${esc(l.replace('-',''))}</h3><video id="cam" class="snapv" muted playsinline></video><p id="smsg" role="status" class="sm">Camera starten…</p><button class="pri wide" id="snapb" data-a="snapIt" data-k="${k}" disabled>Maak foto</button><div class="tools"><button data-a="torch" hidden>Lamp aan of uit</button><button data-a="close">Annuleren</button></div>`);
-  let on=true,st=null;stopCam=()=>{on=false;st?.getTracks().forEach(t=>t.stop())};
-  try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1440}}})}
+  sheet(`<h3>${esc(l.replace('-',''))}</h3><video id="cam" class="snapv" muted playsinline></video><p id="smsg" role="status" class="sm">Camera starten…</p><button class="pri wide" id="snapb" data-a="snapIt" data-k="${k}" disabled>Maak foto</button><div class="tools"><button data-a="torch" hidden>Lamp aan of uit</button><button data-a="camSwap" hidden>Andere camera</button><button data-a="close">Annuleren</button></div>`);
+  let on=true,st=null,o;stopCam=()=>{on=false;st?.getTracks().forEach(t=>t.stop())};
+  try{o=await openCam({width:{ideal:1920},height:{ideal:1440}},want);st=o.st}
   catch{
     const m=$('#smsg');if(!on||!m)return;$('#cam').remove();$('#snapb').remove();
     m.innerHTML=`De camera is niet beschikbaar. Geef de app toestemming voor de camera in de instellingen van je browser, of kies hieronder een andere manier.`;
@@ -26,7 +26,7 @@ async function snap(k,l){
   }
   if(!on)return st.getTracks().forEach(t=>t.stop());
   const v=$('#cam');v.srcObject=st;await v.play().catch(()=>{});if(!on)return;
-  const tr=st.getVideoTracks()[0];if(tr.getCapabilities?.().torch){const b=$('[data-a=torch]');b.hidden=false;let z=false;b.onclick=()=>tr.applyConstraints({advanced:[{torch:z=!z}]}).catch(()=>{})}
+  camTools(o,id=>snap(k,l,id));
   $('#smsg').textContent=V.v==='plate'?'Zorg dat je hele bord in beeld is.':'Houd de tekst scherp en recht in beeld.';$('#snapb').disabled=false;
 }
 /* ---------- Concept ---------- */
