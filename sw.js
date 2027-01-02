@@ -1,6 +1,6 @@
 /* Bewaart de app op het toestel, zodat hij zonder internet opent. Een nieuwe VERSION haalt alles opnieuw op;
    de volgende keer dat je de app opent, zie je de nieuwe versie. */
-const PREFIX = 'voeding-app-', VERSION = PREFIX + '4bc69e5bd6b2';
+const PREFIX = 'voeding-app-', VERSION = PREFIX + '461d95448320';
 const FILES = ['./', 'app.css', 'app.js', 'beeld.js', 'doel.js', 'vergelijk.js', 'eten.js', 'sync.js', 'gebaren.js', 'kies.js', 'micros.js', 'check.js', 'supp.js', 'zeker.js', 'foto.js', 'camera.js', 'streep.js', 'macro.js', 'grof.js', 'week.js', 'gerechten.js', 'menu.js', 'rest.js', 'rapport.js', 'stoffen.js', 'basis.json', 'manifest.webmanifest', 'koppeling.gs', 'avocado-192.png', 'avocado-512.png', 'dm-sans.woff2'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

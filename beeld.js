@@ -21,7 +21,8 @@ const mini=(v,open)=>`<div class="mini">${['kcal','prot','carb','fat'].map(k=>{c
 const gi=n=>`<svg class="gi" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const MICO={ontbijt:'ontbijt',lunch:'lunch',avond:'avond',snack:'snack',sport:'halter',bed:'maan',cron:'agenda'};
 const mealKind=m=>{const n=m.name||'';return m.id==='cron'?'cron':isIntra(m)||/training|workout|\bgym\b|sport/i.test(n)?'sport':/ontbijt|breakfast|ochtend/i.test(n)?'ontbijt':/lunch|middag/i.test(n)?'lunch':/\bbed|slapen|nacht/i.test(n)?'bed':/avond|diner|dinner/i.test(n)?'avond':'snack'};
-const mealLine=v=>`<p class="mline">${[['prot','eiwit'],['carb','koolh.'],['fat','vet']].map(([k,l])=>`<span class="d-${k}"><b>${f(v[k],0)}</b> g ${l}</span>`).join('')}</p>`;
+const macSpans=v=>[['prot','eiwit'],['carb','koolh.'],['fat','vet']].map(([k,l])=>`<span class="d-${k}"><b>${f(v[k],0)}</b> g ${l}</span>`).join('');
+const mealLine=v=>`<p class="mline">${macSpans(v)}</p>`;
 
 /* ---------- Plaatje per soort eten ----------
    De eerste regel die past, wint. Specifieke namen staan daarom boven algemene. */
